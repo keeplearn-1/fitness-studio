@@ -454,7 +454,7 @@ function startLift() {
 }
 // switching from camera to voice mid-set asks how many were already done, so she never repeats a whole set
 function switchToVoice() {
-  const L = lift; st.modes.add("声音"); if (L.cycles === 0) return liftVoice(0);
+  const L = lift; st.modes.add("声音"); if (L.mode !== "cam") return liftVoice(0); // before calibration nothing was done yet
   L.mode = "ask"; let v = clamp(L.cycles, 0, L.n);
   const goText = () => (L.n - v > 0 ? `跟声音做剩下的 ${L.n - v} 个` : "这组已经够了");
   modal(`<h2>这组你已经做了几个？</h2><div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div><p class="note">镜头数到 ${L.cycles} 个，只作参考，按你实际做的改。</p>`,
