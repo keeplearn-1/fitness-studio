@@ -622,6 +622,12 @@ function finish() {
   if (st.balance === "started") st.balance = "not finished";
   const log = { id: st.id, at: new Date().toISOString(), route: routeId, leg, cam: useCam, squatModes: [...st.modes], squat: st.squat, push: st.push, squatCamCycles: st.squatCam, feelSquat: st.feelSquat, feelPush: st.feelPush,
     balance: st.balance, oddFound: st.oddFound, lost: st.lost, skipped: st.skippedSets, restSec: st.restSec, lettersShown: st.lettersShown.length, totalMinutes: mins };
+  // shared confirmed-only log read by the studio home page
+  if (did) { const sl = store.get("studioLog", []).filter((x) => x.id !== st.id);
+    const mv = (move, arr) => arr.length ? [{ move, sets: arr.length, reps: arr.every((r) => r.status === "counted") ? arr.reduce((a, r) => a + r.reps, 0) : null }] : [];
+    sl.push({ id: st.id, at: new Date().toISOString(), activity: "morning-delivery", source: "confirmed",
+      moves: [...mv(leg === "sit" ? "sit" : "squat", st.squat), ...mv("wallpush", st.push), ...(st.balance === "done" || st.balance === "partial" ? [{ move: "balance", sets: 1, reps: null }] : [])], minutes: mins });
+    store.set("studioLog", sl); }
   const body1 = [];
   if (st.squat.length) body1.push(`<b>${legName()}</b>：${fmtSet(st.squat)}（你确认的）${st.squatCam ? `<br><span class="note">镜头另外看到上身降低 ${st.squatCam} 次，只作参考</span>` : ""}<br>练到：大腿前侧、臀部。${st.feelSquat ? "感觉" + FEEL[st.feelSquat] + "。" : ""}`);
   if (st.push.length) body1.push(`<b>扶墙推</b>：${fmtSet(st.push)}（你确认的）<br>练到：胸、肩膀前侧、手臂后侧。${st.feelPush ? "感觉" + FEEL[st.feelPush] + "。" : ""}`);
