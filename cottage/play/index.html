@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>试玩 · 吊木板</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#1a2c26; color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  video { position:fixed; right:10px; top:calc(env(safe-area-inset-top,0px) + 58px); width:96px; height:128px; object-fit:cover; transform:scaleX(-1); border-radius:12px; border:2px solid var(--line); z-index:2; }
+  .hud { position:fixed; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; display:flex; justify-content:space-between; align-items:center; z-index:3; }
+  .tag { background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .icon { background:rgba(0,0,0,.35); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:42px; height:42px; font-size:16px; margin-left:6px; }
+  .bottom { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 16px); z-index:3; text-align:center; background:linear-gradient(transparent, rgba(10,20,18,.85) 30%); }
+  .msg { font-size:18px; line-height:1.5; min-height:1.5em; margin:0 0 6px; }
+  .note { font-size:13px; opacity:.8; line-height:1.55; margin:4px 0; }
+  .btn { display:block; width:100%; max-width:420px; margin:8px auto 0; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:17px; font-weight:700; padding:12px 18px; font-family:inherit; text-decoration:none; }
+  .btn.ghost { background:rgba(0,0,0,.3); color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 16px; }
+  .screen { position:fixed; inset:0; background:rgba(10,20,18,.92); z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; overflow:auto; }
+  .screen h1, .screen h2 { color:var(--gold); margin:6px 0; }
+  .story { font-size:15px; line-height:1.6; background:rgba(255,248,236,.95); color:#2d3a3a; border-radius:14px; padding:9px 13px; text-align:left; margin:8px 0; max-width:420px; }
+  .story b { color:#9a6a12; font-size:13px; display:block; }
+  .box { text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:8px 0; font-size:15px; line-height:1.7; max-width:420px; width:100%; }
+  .choices { display:flex; gap:10px; justify-content:center; margin:8px 0; }
+  .choices button { background:#fffaf0; border:3px solid transparent; border-radius:14px; padding:8px; width:104px; color:#3b2f22; font-family:inherit; font-size:14px; }
+  .choices button.on { border-color:var(--gold); }
+  .stepper { display:flex; align-items:center; justify-content:center; gap:18px; margin:8px 0; }
+  .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
+  .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<video id="vid" playsinline muted hidden></video>
+<div class="hud"><span class="tag" id="tag">吊木板</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+<div class="bottom"><p class="msg" id="msg"></p><p class="note" id="hint"></p><div id="acts"></div></div>
+
+<div class="screen" id="intro">
+  <h1>试玩 · 吊木板</h1>
+  <div class="story"><b>莫斯</b>茶亭的墙要用吊车一块块吊上去。吊车的钩子跟着你走：你蹲下，钩子就下去；你站起来，钩子就上来。</div>
+  <div class="box"><b>怎么玩</b><br>· 蹲下去，钩子碰到木板就会挂上<br>· 站起来，把木板吊上去，它会自己钉到墙上<br>· <b>慢慢蹲下</b>（数 2 下）：普通木板会变成金木板，金木板能做灯笼<br>· 起得太猛木板会晃，钉上去就是歪的（歪了也算，就是丑一点）<br>· 中途会刮风，到时候蹲在一半撑住</div>
+  <div class="box"><b>怎么放手机</b><br>立在桌上或靠墙放，退后两三步，让镜头拍到你的头和肩膀。屁股往后坐、膝盖朝脚尖，舒服的深度就行，不用很深。</div>
+  <p class="note" id="planNote"></p>
+  <button class="btn" id="camBtn">打开摄像头开始</button>
+  <button class="btn ghost" id="voiceBtn">不开摄像头，跟着声音玩</button>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div>
+<div class="screen" id="load" hidden><h2 id="loadText">正在叫醒摄像头…</h2></div>
+<div class="screen" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+<div class="screen" id="rest" hidden></div>
+<div class="screen" id="end" hidden></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const testMode = new URLSearchParams(location.search).has("test");
+const cv = $("g"), g = cv.getContext("2d"); let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener("resize", resize); resize();
+
+// ---------- plan: reps come from her squat level ----------
+const L = S.levelOf("squat"), REPS = clamp(L.reps || 8, 6, 12), SETS = 2;
+$("planNote").textContent = `今天：${SETS} 组，每组 ${REPS} 块木板（按你的蹲的档位）。大约 3–4 分钟。`;
+
+// ---------- tiny sounds ----------
+let ac = null; function tone(f, d, type = "sine", v = .08) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+const sfx = { grab: () => tone(330, .12, "square", .05), nail: () => { tone(880, .07, "square", .06); setTimeout(() => tone(660, .09, "square", .05), 70); }, gold: () => { tone(988, .15); setTimeout(() => tone(1319, .2), 110); }, wobble: () => tone(180, .25, "sawtooth", .03) };
+
+// ---------- camera + pose (same approach as 训练 A: how far the head/shoulders drop, measured in shoulder widths) ----------
+const video = $("vid"); let landmarker = null, stream = null, lastVT = -1, useCam = false;
+const body = { nose: null, sh: null, sw: 0, seen: -1e9 };
+async function openCamera() {
+  $("load").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); video.srcObject = stream; await video.play(); }
+  catch { $("load").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…（第一次会慢一点）";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  } catch (e) { console.error(e); stopCamera(); $("load").hidden = true; return false; }
+  $("load").hidden = true; video.hidden = false; return true;
+}
+function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; }
+function track(now) {
+  if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const vh = video.videoHeight || 480, vw = video.videoWidth || 640, P = (i) => (lm[i] && (lm[i].visibility ?? 1) > .4 ? { x: lm[i].x * vw, y: lm[i].y * vh } : null);
+  const n = P(0), ls = P(11), rs = P(12); if (!n) return;
+  const fresh = now - body.seen < 500;
+  body.nose = fresh && body.nose ? { y: lerp(body.nose.y, n.y, .6) } : { y: n.y };
+  if (ls && rs) { const y = (ls.y + rs.y) / 2, w = Math.max(30, Math.hypot(ls.x - rs.x, ls.y - rs.y)); body.sh = fresh && body.sh ? lerp(body.sh, y, .6) : y; body.sw = body.sw ? lerp(body.sw, w, .1) : w; }
+  body.seen = now;
+}
+let calib = null;
+const visible = (now) => testMode ? window.__d != null : body.nose && now - body.seen < 700;
+function drop() {
+  if (testMode) return window.__d || 0;
+  if (!calib || !body.nose) return 0;
+  const a = (body.nose.y - calib.nose) / calib.sw, b = body.sh != null && calib.sh != null ? (body.sh - calib.sh) / calib.sw : a;
+  return Math.max(a, b);
+}
+
+// ---------- game state ----------
+// hook: 0 = top, 1 = bottom. A rep = go down past GRAB (hook reaches the plank) then back up past TOP (plank goes on the wall).
+const GRAB = .15, TOP = .07;
+let ph = "intro", set = 0, reps = 0, hook = 0, prevHook = 0, down = false, downStart = 0, descent = 0, carrying = null, swing = 0, swingV = 0;
+let planks = [], flying = [], gold = 0, crooked = 0, steady = 0, paused = false, running = false, t = 0, lostT = 0, startedAt = 0, windDone = false, wind = null, choice = null, results = [], beat = null, calT = 0;
+const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
+function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
+
+function startSet() {
+  ph = useCam ? "calib" : "beatwait"; reps = 0; down = false; carrying = null; calT = 0; t = 0;
+  $("tag").textContent = `第 ${set + 1} 组 · 0 / ${REPS}`;
+  if (useCam) { msg("站直，面对镜头，别动一下…", "正在记住你站直的高度"); S.say("站直，面对镜头，别动一下。"); }
+  else { msg("跟着声音：下……起", "下 2 秒，起 1 秒。站起来那一下木板就吊上去了。"); S.say(set === 0 ? "跟着我的声音，慢慢蹲下，再站起来。" : "第二组。"); beat = { t: 0, k: -1 }; }
+  acts([["这组做完了", () => endSet()]]);
+}
+function onGrab(now) {
+  down = true; descent = (now - downStart) / 1000; sfx.grab();
+  // voice mode: every 4th plank is gold. Camera mode: decided at the bottom, by how slowly she went down
+  carrying = { gold: false, maxD: 0, maxAt: now, judged: !useCam, up: 0 };
+  if (!useCam && reps % 4 === 3 && !wind) makeGold();
+}
+function makeGold() { carrying.gold = true; sfx.gold(); S.say("金的！", true); msg("慢慢蹲下去的，这块变成金的了！", "站起来吊上去"); }
+function onPlace() {
+  down = false; if (!carrying) return;
+  const crook = carrying.up > 3.2, row = planks.length;
+  planks.push({ gold: carrying.gold, crook: crook ? (Math.random() < .5 ? -1 : 1) * (.08 + Math.abs(swing) * .15) : 0, set });
+  flying.push({ t: 0, row });
+  if (carrying.gold) gold++; if (crook) { crooked++; sfx.wobble(); } else steady++;
+  sfx.nail(); carrying = null; reps++;
+  $("tag").textContent = `第 ${set + 1} 组 · ${reps} / ${REPS}`;
+  S.say(crook ? `${reps}，歪了一点` : String(reps), true);
+  msg(crook ? "起得有点猛，木板晃歪了。下一块慢一点站起来。" : planks[planks.length - 1].gold ? "金木板！记下了，能做灯笼。" : reps === 1 ? "钉上了！下一块。" : "");
+  if (set === 1 && reps === Math.ceil(REPS / 2) && !windDone) startWind();
+  else if (reps >= REPS) setTimeout(() => endSet(), 700);
+}
+function startWind() {
+  windDone = true; wind = { t: 0, hold: 0, phase: "come" };
+  msg("风来了！蹲到一半撑住，把墙护住", "撑 3 秒。撑不住就站起来，没关系。"); S.say("风来了！蹲到一半，撑住。");
+}
+function windTick(dt) {
+  wind.t += dt;
+  const holding = hook > .35;
+  if (holding) wind.hold += dt;
+  if (wind.hold >= 3) { wind = null; S.say("风停了，墙没事！", false); msg("风停了，墙没事！你撑住了。", "继续吊木板。"); steady += 2; return; }
+  if (wind.t > 9) { wind = null; msg("风过去了，墙晃了晃，还好。", "继续吊木板。"); return; }
+  const left = Math.ceil(3 - wind.hold); if (holding && left !== wind.k) { wind.k = left; S.say(String(left), true); }
+}
+
+function endSet() {
+  if (ph === "confirm" || ph === "end") return;
+  ph = "confirm"; S.stopVoice(); let val = reps;
+  const sc = $("rest"); sc.hidden = false;
+  sc.innerHTML = `<h2>第 ${set + 1} 组：实际做了几个？</h2><p class="note">${useCam ? "镜头数到 " + reps + " 个，只作参考。" : "按你实际做的来。"}</p>
+    <div class="stepper"><button id="mm">−</button><b id="vv">${val}</b><button id="pp">＋</button></div><div id="cacts" style="width:100%"></div>`;
+  const ok = document.createElement("button"); ok.className = "btn"; const upd = () => { $("vv").textContent = val; ok.textContent = val > 0 ? `我做了 ${val} 个` : "0 个（不记）"; }; upd();
+  $("mm").onclick = () => { val = Math.max(0, val - 1); upd(); }; $("pp").onclick = () => { val = Math.min(30, val + 1); upd(); };
+  ok.onclick = () => afterConfirm(val > 0 ? { status: "counted", value: val } : null);
+  const ns = document.createElement("button"); ns.className = "btn ghost"; ns.textContent = "做了，但没数"; ns.onclick = () => afterConfirm({ status: "setOnly" });
+  $("cacts").append(ok, ns);
+}
+function afterConfirm(r) {
+  if (r) results.push({ ...r, target: REPS });
+  if (set === 0 && !endingNow) return restScreen();
+  finish();
+}
+let endingNow = false;
+function restScreen() {
+  ph = "rest"; let left = 30; const sc = $("rest");
+  sc.innerHTML = `<h2>墙立起来了一面</h2><div class="story"><b>莫斯</b>歇口气。第二面墙上要开个窗，你想要哪种？</div>
+    <div class="choices"><button data-v="round"><svg width="80" height="60"><rect x="10" y="5" width="60" height="50" fill="#c79b6a"/><circle cx="40" cy="30" r="15" fill="#fff3c4"/></svg>圆窗</button>
+    <button data-v="square"><svg width="80" height="60"><rect x="10" y="5" width="60" height="50" fill="#c79b6a"/><rect x="26" y="16" width="28" height="28" fill="#fff3c4"/><line x1="40" y1="16" x2="40" y2="44" stroke="#7a5233" stroke-width="3"/></svg>格子窗</button>
+    <button data-v="none"><svg width="80" height="60"><rect x="10" y="5" width="60" height="50" fill="#c79b6a"/></svg>不开窗</button></div>
+    <p class="note">休息 <b id="rn">30</b> 秒，想多歇就多歇。</p><div id="racts" style="width:100%"></div>`;
+  sc.querySelectorAll(".choices button").forEach((b) => (b.onclick = () => { choice = b.dataset.v; sc.querySelectorAll(".choices button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  const go = document.createElement("button"); go.className = "btn"; go.textContent = "歇好了，吊第二面墙"; go.onclick = () => { sc.hidden = true; set = 1; startSet(); };
+  const fewer = document.createElement("button"); fewer.className = "btn ghost"; fewer.textContent = "今天就一组吧"; fewer.onclick = () => finish();
+  $("racts").append(go, fewer);
+  restTimer = setInterval(() => { if (paused) return; left--; const el = $("rn"); if (el) el.textContent = Math.max(0, left); if (left === 0) S.say("休息够了，想多歇就多歇。"); if (ph !== "rest") clearInterval(restTimer); }, 1000);
+}
+let restTimer = null;
+
+function finish() {
+  if (ph === "end") return; ph = "end"; running = false; S.stopVoice(); stopCamera(); clearInterval(restTimer);
+  $("rest").hidden = true; $("pauseScreen").hidden = true;
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  if (results.length) S.appendLog({ id: "cp" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-play-squat", source: "confirmed", minutes: mins,
+    moves: [{ pattern: "squat", move: "squat", sets: results.length, reps: results.every((r) => r.status === "counted") ? results.reduce((a, r) => a + r.value, 0) : null, unit: "reps" }] });
+  const sc = $("end"); sc.hidden = false;
+  sc.innerHTML = `<h2>${results.length ? "墙搭好了" : "今天先到这里"}</h2><canvas id="endc" width="300" height="190" style="width:300px;height:190px"></canvas>
+    <div class="story"><b>莫斯</b>${gold ? `${gold} 块金木板，我拿去做了 ${gold} 个灯笼。` : "下次慢慢蹲，说不定能吊到金木板。"}${crooked ? ` 有 ${crooked} 块歪的，我觉得挺有个性。` : " 一块歪的都没有，稳！"}</div>
+    <div class="box"><b>今日身体收获</b><br>深蹲：${results.map((r) => (r.status === "counted" ? r.value + " 个" : "做了没数")).join(" + ") || "没有记下"} · 练到大腿前侧、臀部<br><span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
+    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p>
+    <a class="btn" href="../">回训练小屋</a>`;
+  drawHouse($("endc").getContext("2d"), 300, 190, true);
+}
+
+// ---------- drawing ----------
+const ROWS = REPS * SETS;
+function houseBox(w, h) { const hw = Math.min(w * .5, 230), hh = Math.min(h * .3, 200); return { x: w * .5 - hw / 2, y: h * .74 - hh, w: hw, h: hh }; }
+function drawHouse(c, w, h, final) {
+  const B = houseBox(w, h), ph_ = B.h / ROWS;
+  c.fillStyle = "#6b8f6a"; c.fillRect(0, h * .74, w, h * .26);
+  c.strokeStyle = "rgba(122,82,51,.5)"; c.lineWidth = 3; c.strokeRect(B.x, B.y, B.w, B.h);
+  planks.forEach((p, i) => {
+    const f = flying.find((x) => x.row === i); if (f && f.t < .5) return;
+    const y = B.y + B.h - (i + 1) * ph_;
+    c.save(); c.translate(B.x + B.w / 2, y + ph_ / 2); c.rotate(p.crook);
+    c.fillStyle = p.gold ? "#f2c14e" : i % 2 ? "#c79b6a" : "#b88a5a"; c.fillRect(-B.w / 2, -ph_ / 2 + 1, B.w, ph_ - 2);
+    c.fillStyle = "#5a3b22"; c.fillRect(-B.w / 2 + 4, -2, 4, 4); c.fillRect(B.w / 2 - 8, -2, 4, 4); c.restore();
+  });
+  if (choice && choice !== "none" && planks.length > REPS + 2) {
+    const cx = B.x + B.w * .7, cy = B.y + B.h * .3;
+    c.fillStyle = "#fff3c4"; if (choice === "round") { c.beginPath(); c.arc(cx, cy, ph_ * 2.2, 0, 7); c.fill(); } else { c.fillRect(cx - ph_ * 2, cy - ph_ * 2, ph_ * 4, ph_ * 4); c.strokeStyle = "#7a5233"; c.beginPath(); c.moveTo(cx, cy - ph_ * 2); c.lineTo(cx, cy + ph_ * 2); c.stroke(); }
+  }
+  if (final && planks.length) {
+    c.fillStyle = "#a2563b"; c.beginPath(); c.moveTo(B.x - 18, B.y + B.h - planks.length * ph_); c.lineTo(B.x + B.w / 2, B.y + B.h - planks.length * ph_ - 50); c.lineTo(B.x + B.w + 18, B.y + B.h - planks.length * ph_); c.fill();
+    for (let i = 0; i < gold; i++) { const x = B.x + 14 + i * 26, y = B.y + B.h - planks.length * ph_ + 14; c.fillStyle = "rgba(255,217,122,.3)"; c.beginPath(); c.arc(x, y, 12, 0, 7); c.fill(); c.fillStyle = "#ffd97a"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); }
+  }
+  return B;
+}
+function draw(now) {
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#9fd3e8"); sky.addColorStop(1, "#f5e6c8"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const windX = wind ? Math.sin(now / 90) * 6 : 0;
+  g.save(); g.translate(windX, 0); const B = drawHouse(g, W, H, false); g.restore();
+  if (wind) { g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 3; for (let i = 0; i < 5; i++) { const y = H * .2 + i * 40, x = ((now / 3 + i * 170) % (W + 200)) - 100; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 40, y - 14, x + 90, y); g.stroke(); } }
+  // crane: mast on the left, arm over the pile
+  const mastX = W * .12, armY = H * .12, topY = armY + 30, groundY = H * .74 - 10, hookX = W * .3 + Math.sin(swing) * 0;
+  g.fillStyle = "#e0a63a"; g.fillRect(mastX - 6, armY, 12, H * .74 - armY); g.fillRect(mastX - 6, armY - 6, W * .3, 10);
+  const hy = lerp(topY, groundY - 16, hook), sx = hookX + Math.sin(swing) * 30;
+  g.strokeStyle = "#555"; g.lineWidth = 2; g.beginPath(); g.moveTo(hookX, armY + 4); g.lineTo(sx, hy); g.stroke();
+  g.strokeStyle = "#444"; g.lineWidth = 4; g.beginPath(); g.arc(sx, hy + 6, 7, 0, Math.PI); g.stroke();
+  // plank pile + carried plank
+  g.fillStyle = "#b88a5a"; for (let i = 0; i < 3; i++) g.fillRect(hookX - 40, groundY - i * 8, 80, 7);
+  if (carrying) { g.save(); g.translate(sx, hy + 18); g.rotate(swing * .6); g.fillStyle = carrying.gold ? "#f2c14e" : "#c79b6a"; g.fillRect(-40, -4, 80, 9); if (carrying.gold) { g.fillStyle = "rgba(255,240,180,.6)"; g.fillRect(-44, -8, 88, 17); } g.restore(); }
+  // flying planks: arc from hook to the wall
+  flying.forEach((f) => { if (f.t >= .5) return; const p = planks[f.row], k = f.t / .5, ty = B.y + B.h - (f.row + 1) * (B.h / ROWS);
+    const x = lerp(sx, B.x + B.w / 2, k), y = lerp(topY + 18, ty, k) - Math.sin(k * Math.PI) * 40; g.fillStyle = p.gold ? "#f2c14e" : "#c79b6a"; g.fillRect(x - 40, y - 4, 80, 9); });
+  // hook gauge on the left edge so she can see her own depth
+  g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(8, topY, 10, groundY - topY); g.fillStyle = "#9ff0cf"; g.fillRect(8, topY, 10, (groundY - topY) * hook);
+  g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(4, lerp(topY, groundY, clamp((GRAB - .03) / .25, 0, 1)), 18, 2);
+  g.font = "26px sans-serif"; g.fillText("🐢", B.x + B.w + 10, H * .74 - 4);
+}
+
+// ---------- loop ----------
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  if (running && !paused) { track(now); tick(dt, now); }
+  flying.forEach((f) => (f.t += dt));
+  swingV += (-swing * 18 - swingV * 2.2) * dt; swing += swingV * dt;
+  draw(now); requestAnimationFrame(loop);
+}
+function tick(dt, now) {
+  if (ph === "calib") {
+    if (visible(now) && (testMode || body.sh != null)) { calT += dt; if (calT > 1.2) { calib = { nose: body.nose ? body.nose.y : 0, sh: body.sh, sw: body.sw || 120 }; ph = "play"; S.say(set === 0 ? "好！慢慢蹲下去，把钩子放下去。" : "好，第二面墙。"); msg("慢慢蹲下去，钩子会跟着你下去", "数 2 下蹲下去，木板会变成金的"); } }
+    else { calT = 0; if (!visible(now)) msg("还看不到你，退后一点，让镜头拍到头和肩膀", "一直不行的话，点「这组做完了」"); }
+    return;
+  }
+  if (ph === "beatwait") { if (S.voiceIdle()) { ph = "beat"; beat = { t: 0, k: -1 }; } return; }
+  if (ph === "beat") {
+    // no camera: the voice moves the hook — down 2 s, up 1 s
+    beat.t += dt; const rep = Math.floor(beat.t / 3), p = beat.t % 3, key = rep * 2 + (p >= 2 ? 1 : 0);
+    if (reps >= REPS) return;
+    const target = p < 2 ? p / 2 : 1 - (p - 2);
+    prevHook = hook; hook = target;
+    if (key !== beat.k) { beat.k = key; if (p < 2) { S.say(rep === 0 ? "慢慢下" : `${rep + 1}，下`, true); downStart = now; } else { S.say("起", true); } }
+    if (!down && hook > .8) onGrab(now - 0); if (down && p >= 2.7) onPlace();
+    if (wind) windTick(dt);
+    return;
+  }
+  if (ph !== "play") return;
+  if (!visible(now)) { lostT += dt; if (lostT > 1.5) { down = false; carrying = null; } if (lostT > 2) msg("暂时看不到你", "照常做就行，做完点「这组做完了」自己报数"); return; }
+  lostT = 0;
+  const d = drop(); prevHook = hook; hook = lerp(hook, clamp((d - .03) / .25, 0, 1), .35);
+  const v = (hook - prevHook) / Math.max(dt, .001);
+  if (carrying) {
+    if (d > carrying.maxD) { carrying.maxD = d; carrying.maxAt = now; }
+    else if (!carrying.judged && d < carrying.maxD - .04) { carrying.judged = true; if (!wind && (carrying.maxAt - downStart) / 1000 >= 1.2) makeGold(); }
+    if (carrying.judged) carrying.up = Math.max(carrying.up, -v);
+    if (v < -2.5) swingV += (swing >= 0 ? 1 : -1) * Math.min(4, -v) * dt * 8;
+  }
+  if (wind) { windTick(dt); return; }
+  if (!down && d > TOP && downStart === 0) downStart = now;
+  if (d <= TOP && !down) downStart = 0;
+  if (!down && d > GRAB) onGrab(now);
+  else if (down && d < TOP) { onPlace(); downStart = 0; }
+}
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+async function begin(cam) {
+  if (cam) { const ok = testMode || (await openCamera()); if (!ok) { alert("摄像头没打开，先跟着声音玩吧。"); cam = false; } }
+  useCam = cam; $("intro").hidden = true; running = true; startedAt = Date.now(); startSet();
+}
+$("camBtn").onclick = () => begin(true); $("voiceBtn").onclick = () => begin(false);
+$("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
+function pause() { if (!running || paused || ph === "end") return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now(); if (ph === "beat") { beat.t = Math.floor(beat.t / 3) * 3; ph = "beatwait"; down = false; carrying = null; } };
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false; endingNow = true; if (["play", "beat", "beatwait", "calib"].includes(ph) && reps > 0) endSet(); else finish(); };
+window.__cp = { get ph() { return ph; }, get reps() { return reps; }, get gold() { return gold; }, get crooked() { return crooked; }, get hook() { return hook; } };
+</script>
+</body>
+</html>
