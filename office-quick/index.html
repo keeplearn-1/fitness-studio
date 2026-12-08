@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self'">
+<title>办公室急件 · 3 分钟快练</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; }
+  body { background:radial-gradient(circle at 50% 10%, #3a5f5c, #152a2c 75%); color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  .wrap { min-height:100%; display:flex; flex-direction:column; align-items:center; padding:calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 24px); text-align:center; }
+  h1 { font-size:28px; color:var(--gold); margin:4px 0; letter-spacing:2px; }
+  h2 { font-size:22px; color:var(--gold); margin:6px 0; }
+  .sub { font-size:16px; line-height:1.6; opacity:.9; max-width:430px; margin:0 0 12px; }
+  .box { width:min(100%,430px); text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 16px; font-size:15px; line-height:1.75; margin:6px 0; }
+  .box b { color:var(--gold); }
+  .label { font-size:14px; opacity:.75; margin:12px 0 6px; }
+  .seg { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .seg button { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--cream); border-radius:14px; padding:9px 16px; font-size:15px; font-family:inherit; }
+  .seg button.on { background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border-color:transparent; font-weight:700; }
+  .btn { background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:19px; font-weight:700; padding:13px 38px; font-family:inherit; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+  .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 20px; box-shadow:none; }
+  .row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:12px; }
+  .top { width:100%; display:flex; justify-content:space-between; align-items:center; }
+  .tag { border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:14px; }
+  .icon { background:rgba(0,0,0,.25); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:44px; height:44px; font-size:17px; margin-left:8px; }
+  .envs { display:flex; gap:14px; justify-content:center; margin:14px 0 4px; font-size:34px; }
+  .envs span { opacity:.35; transition:all .4s; } .envs span.done { opacity:1; transform:scale(1.15); }
+  .fig { background:#fffaf0; border-radius:16px; padding:8px; display:flex; gap:8px; justify-content:center; margin:8px 0; color:#3b2f22; font-size:13px; }
+  .fig div { width:130px; }
+  .cue { font-size:24px; line-height:1.4; margin:10px 0 4px; min-height:2.8em; }
+  .count { font-size:64px; font-weight:700; color:var(--gold); margin:0; }
+  .bar { width:min(100%,430px); height:8px; background:rgba(255,255,255,.12); border-radius:6px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; width:0; background:var(--mint); }
+  .note { font-size:13px; opacity:.72; max-width:420px; line-height:1.5; }
+  .stepper { display:flex; align-items:center; justify-content:center; gap:18px; margin:10px 0 4px; }
+  .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
+  .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
+  .letter { background:#fffaf0; color:#3b2f22; border-radius:6px; padding:14px 16px; font-size:17px; line-height:1.7; text-align:left; transform:rotate(-1deg); width:min(100%,400px); font-family:"Kaiti SC","STKaiti","KaiTi",var(--font); }
+  .letter small { display:block; text-align:right; font-size:14px; margin-top:6px; }
+  .overlay { position:fixed; inset:0; background:rgba(10,20,22,.85); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center; z-index:5; }
+</style>
+</head>
+<body>
+<div class="wrap" id="startScreen">
+  <h1>办公室急件</h1>
+  <p class="sub">克里从码头跑来，手里攥着几封急件：“每封都得盖个章才能寄出去。章就盖在你的动作上。”</p>
+  <div class="box">
+    <b>不用摄像头，不用躺下，不用换衣服。</b><br>
+    需要：一把不会滑的椅子，一张稳的桌子。<br>
+    练到：大腿和臀部（坐站）、胸和手臂后侧（扶桌推），再活动一下小腿和肩背。<br>
+    每个动作做到<b>还能再做两三个</b>就停。
+  </div>
+  <div class="label">有多少时间？</div>
+  <div class="seg" id="lenSeg"><button data-v="2">2 分钟（两封）</button><button class="on" data-v="3">3 分钟（四封）</button></div>
+  <div class="row"><button class="btn" id="startBtn">拆急件</button></div>
+  <p class="note" style="margin-top:14px">全程语音带拍子，可以不看手机。右上角随时暂停。</p>
+</div>
+
+<div class="wrap" id="playScreen" hidden>
+  <div class="top"><span class="tag" id="tag"></span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+  <div class="envs" id="envs"></div>
+  <div id="figBox"></div>
+  <div class="cue" id="cue"></div>
+  <p class="count" id="count"></p>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="note" id="hint"></p>
+  <div class="col" id="acts"></div>
+</div>
+
+<div class="overlay" id="pauseScreen" hidden>
+  <h2>暂停中</h2><p class="sub">时间不会走。</p>
+  <div class="col"><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+</div>
+
+<div class="wrap" id="endScreen" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+// ---------- voice (same queue rules as Training A: one line at a time, beats cut, every line has its own token) ----------
+let muted = false, zhVoice = null, vq = [], cur = null, vtok = 0;
+function loadVoices() { try { const vs = speechSynthesis.getVoices(); zhVoice = vs.find((v) => /zh[-_]CN/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang)) || null; } catch {} }
+try { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); } catch {}
+function stopVoice() { vq = []; if (cur) { clearTimeout(cur.timer); cur = null; } try { speechSynthesis.cancel(); } catch {} }
+const voiceIdle = () => !cur && !vq.length;
+function playLine(text) {
+  const tok = ++vtok; cur = { tok, timer: null };
+  const done = () => { if (!cur || cur.tok !== tok) return; clearTimeout(cur.timer); cur = null; const n = vq.shift(); if (n) playLine(n); };
+  cur.timer = setTimeout(() => { if (!cur || cur.tok !== tok) return; cur = null; try { speechSynthesis.cancel(); } catch {} const n = vq.shift(); if (n) playLine(n); }, 3000 + text.length * 400);
+  if (!("speechSynthesis" in window)) return done();
+  try { const u = new SpeechSynthesisUtterance(text); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch { done(); }
+}
+function say(text, beat) { if (muted || !text) return; if (beat) { stopVoice(); return playLine(text); } if (cur || vq.length) vq.push(text); else playLine(text); }
+
+// ---------- moves ----------
+const fig = (pts, extra = "") => {
+  const P = pts, line = (a, b) => `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}"/>`;
+  return `<svg viewBox="0 0 120 160" width="110" height="146"><g stroke="#3b2f22" stroke-width="5" stroke-linecap="round" fill="none">${extra}${line("sh", "hip")}${line("hip", "kn")}${line("kn", "ft")}${P.kn2 ? line("hip", "kn2") + line("kn2", "ft2") : ""}${P.el ? line("sh", "el") + line("el", "hd") : line("sh", "hd")}</g><circle cx="${P.h[0]}" cy="${P.h[1]}" r="9" fill="#3b2f22"/><line x1="0" y1="152" x2="120" y2="152" stroke="#b9a68a" stroke-width="3"/></svg>`;
+};
+const CHAIR = `<path d="M18 104 H52 M22 104 V150 M48 104 V150 M18 104 V62" stroke="#b9a68a" stroke-width="5"/>`;
+const DESK = `<path d="M84 88 H120 M92 88 V150 M116 88 V150" stroke="#b9a68a" stroke-width="5"/>`;
+const MOVES = {
+  sit: { name: "坐站", env: "📮", parts: "大腿前侧、臀部", reps: 8, tempo: [2, 1], words: ["慢慢坐下", "站起来"],
+    how: "坐到椅子前半部分，脚踩实。身体往前倾，站起来；再慢慢坐回去，屁股碰到椅子就起。",
+    a: fig({ h: [48, 44], sh: [50, 60], hip: [38, 100], kn: [68, 102], ft: [68, 150], hd: [86, 70] }, CHAIR), b: fig({ h: [62, 22], sh: [62, 40], hip: [62, 86], kn: [64, 118], ft: [66, 150], hd: [62, 82] }, CHAIR) },
+  deskpush: { name: "扶桌推", env: "✉️", parts: "胸、肩膀前侧、手臂后侧", reps: 8, tempo: [2, 1], words: ["靠近桌子", "推回来"],
+    how: "双手扶在稳的桌沿上，脚往后退一步，身体一条直线。弯手肘让胸口靠近桌子，再推回来。桌子会滑就换成扶墙。",
+    a: fig({ h: [64, 40], sh: [70, 54], hip: [52, 98], kn: [44, 126], ft: [36, 150], hd: [92, 86] }, DESK), b: fig({ h: [78, 54], sh: [82, 66], hip: [58, 100], kn: [46, 126], ft: [36, 150], el: [84, 92], hd: [92, 86] }, DESK) },
+  calf: { name: "提踵", env: "📦", parts: "小腿", reps: 12, tempo: [1.2, 1.2], words: ["踮起来", "慢慢放下"],
+    how: "扶着桌子站好，脚跟慢慢抬起，用脚尖站一下，再慢慢放下。",
+    a: fig({ h: [60, 22], sh: [60, 40], hip: [60, 86], kn: [58, 118], ft: [56, 150], kn2: [64, 118], ft2: [66, 150], hd: [60, 82] }), b: fig({ h: [60, 14], sh: [60, 32], hip: [60, 78], kn: [58, 110], ft: [56, 142], kn2: [64, 110], ft2: [66, 142], hd: [60, 74] }) },
+  squeeze: { name: "夹背开胸", env: "🗞️", parts: "上背和肩膀（活动，不算拉力训练）", reps: 8, tempo: [2, 1.5], words: ["手肘往后，夹一下背", "放松"],
+    how: "坐着或站着都行。双手抬到胸前，手肘往后拉，两边肩胛骨轻轻往中间夹，停一下，再放松。",
+    a: fig({ h: [60, 22], sh: [60, 40], hip: [60, 86], kn: [58, 118], ft: [56, 150], kn2: [64, 118], ft2: [66, 150], el: [86, 48], hd: [70, 40] }), b: fig({ h: [60, 22], sh: [60, 40], hip: [60, 86], kn: [58, 118], ft: [56, 150], kn2: [64, 118], ft2: [66, 150], el: [40, 50], hd: [52, 42] }) },
+};
+const PLANS = { 2: ["sit", "deskpush"], 3: ["sit", "deskpush", "calf", "squeeze"] };
+const LETTERS = [
+  ["急件已送达。收件人表示：谢谢，但为什么信封上有一个脚印形状的章？", "邮局（码头分局）"],
+  ["今天的你，在最忙的一天里还挤出了三分钟。这件事我记下了。", "克里"],
+  ["我把帽子找回来了。请不要问它在鸭子那里过得怎么样。", "Nova"],
+  ["五星好评：寄得快，章盖得结实。下次还找你。", "一只满意的寄件人"],
+  ["茶亭今天营业到很晚。忙完来坐坐，不用带任何东西。", "莫斯"],
+];
+
+// ---------- session ----------
+let plan = 3, order = [], mi = -1, ph = "idle", t = 0, lastKey = null, paused = false, running = false, records = [], startedAt = 0;
+function show(id) { ["startScreen", "playScreen", "endScreen"].forEach((x) => ($(x).hidden = x !== id)); }
+function acts(list) { const a = $("acts"); a.innerHTML = ""; list.forEach(([label, fn, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = label; b.onclick = fn; a.appendChild(b); }); }
+function envs() { $("envs").innerHTML = order.map((k, i) => `<span class="${records.find((r) => r.move === k) ? "done" : ""}">${MOVES[k].env}</span>`).join(""); }
+function figHTML(m) { return `<div class="fig"><div>${m.a}<div>起始</div></div><div>${m.b}<div>过程</div></div></div>`; }
+
+function startMove(i) {
+  mi = i; const k = order[i]; if (!k) return finish();
+  const m = MOVES[k]; ph = "intro"; t = 0; lastKey = null; stopVoice();
+  $("tag").textContent = `急件 ${i + 1} / ${order.length} · ${m.name}`; envs();
+  $("figBox").innerHTML = figHTML(m); $("cue").textContent = m.name; $("count").textContent = ""; $("bar").style.width = "0";
+  $("hint").textContent = `${m.how} 练到：${m.parts}。计划 ${m.reps} 个。`;
+  say(`第${i + 1}封急件，${m.name}。${m.how}`);
+  acts([["准备好了", () => { ph = "wait"; acts([["这个做完了", () => moveDone()]]); }], ["这个跳过", () => { records.push({ move: k, status: "skipped" }); next(); }, true]]);
+}
+function next() { startMove(mi + 1); }
+function tick(dt) {
+  const k = order[mi]; if (!k) return; const m = MOVES[k], per = m.tempo[0] + m.tempo[1];
+  if (ph === "wait") { if (voiceIdle()) { ph = "count"; t = 0; lastKey = null; } return; }
+  if (ph === "count") { const c = 3 - Math.floor(t); if (c !== lastKey) { lastKey = c; say(String(c), true); $("count").textContent = c; } t += dt; if (t >= 3) { ph = "go"; t = 0; lastKey = null; } return; }
+  if (ph !== "go") return;
+  t += dt; const rep = Math.floor(t / per), p = t % per;
+  if (rep >= m.reps) { ph = "asked"; say("这个够了。", true); setTimeout(() => { if (ph === "asked" && order[mi] === k) moveDone(); }, 900); return; }
+  const key = rep * 2 + (p >= m.tempo[0] ? 1 : 0);
+  if (key !== lastKey) { lastKey = key; $("count").textContent = rep + 1; $("cue").textContent = p < m.tempo[0] ? m.words[0] : m.words[1];
+    say(p < m.tempo[0] ? (rep === 0 ? m.words[0] : `${rep + 1}，${m.words[0]}`) : m.words[1], true); }
+  $("bar").style.width = `${clamp(t / (per * m.reps), 0, 1) * 100}%`;
+}
+function moveDone() {
+  const k = order[mi], m = MOVES[k]; ph = "confirm"; stopVoice();
+  const per = m.tempo[0] + m.tempo[1];
+  let v = clamp(t > 0 ? Math.min(m.reps, Math.floor(t / per) + (t % per > .5 ? 1 : 0)) : 0, 0, 30);
+  const ok = () => (v > 0 ? `我做了 ${v} 个，盖章` : "我做了 0 个（不记）");
+  $("cue").textContent = `${m.name}实际做了几个？`; $("count").textContent = "";
+  $("figBox").innerHTML = `<div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div>`;
+  $("hint").textContent = "节拍只是带拍子，按你实际做的来。";
+  acts([[ok(), () => { records.push(v > 0 ? { move: k, status: "counted", reps: v } : { move: k, status: "skipped" }); stamp(); }], ["做了，但没数", () => { records.push({ move: k, status: "setOnly" }); stamp(); }, true], ["没做", () => { records.push({ move: k, status: "skipped" }); next(); }, true]]);
+  const btn = $("acts").firstChild, upd = () => { $("vv").textContent = v; btn.textContent = ok(); };
+  $("mm").onclick = () => { v = Math.max(0, v - 1); upd(); }; $("pp").onclick = () => { v = Math.min(30, v + 1); upd(); };
+}
+function stamp() {
+  const r = records[records.length - 1]; envs();
+  if (r.status === "skipped") return next();
+  $("cue").textContent = "盖章！这封寄出去了。"; $("figBox").innerHTML = ""; $("hint").textContent = ""; $("count").textContent = "✅";
+  say("盖章！"); acts([]); setTimeout(() => { if (running) next(); }, 1300);
+}
+function finish() {
+  if (ph === "ended") return; ph = "ended";
+  running = false; stopVoice(); $("pauseScreen").hidden = true;
+  const did = records.filter((r) => r.status !== "skipped");
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  // shared confirmed-only log that the studio home page reads
+  if (did.length) { const log = store.get("studioLog", []).filter((x) => x.id !== startedAt.toString(36)); log.push({ id: startedAt.toString(36), at: new Date().toISOString(), activity: "office-quick", source: "confirmed",
+    moves: did.map((r) => ({ move: r.move, sets: 1, reps: r.status === "counted" ? r.reps : null })), minutes: mins }); store.set("studioLog", log); }
+  const [txt, from] = LETTERS[Math.floor(Math.random() * LETTERS.length)];
+  const lines = did.map((r) => { const m = MOVES[r.move]; return `<b>${m.name}</b>：${r.status === "counted" ? r.reps + " 个" : "做了（没数）"} · 练到${m.parts}`; });
+  show("endScreen");
+  $("endScreen").innerHTML = `<h2>${did.length ? `寄出了 ${did.length} 封急件` : "今天先到这里"}</h2>
+    <div class="box">${lines.length ? lines.join("<br>") : "这次没有记下完成的动作，没关系。"}<br><span class="note">本次总用时约 ${mins} 分钟。只记了你确认的。</span></div>
+    ${did.length ? `<p class="note" style="margin:10px 0 6px">寄出去之后，收到一封回信：</p><div class="letter">${txt}<small>—— ${from}</small></div>` : ""}
+    <div class="col"><button class="btn" id="againBtn">再来一次</button><a class="btn ghost" href="../" style="text-decoration:none">回运动室</a></div>`;
+  $("againBtn").onclick = () => show("startScreen");
+}
+
+// ---------- controls ----------
+document.querySelectorAll("#lenSeg button").forEach((b) => (b.onclick = () => { document.querySelectorAll("#lenSeg button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); plan = +b.dataset.v; }));
+$("startBtn").onclick = () => { order = PLANS[plan]; records = []; startedAt = Date.now(); running = true; paused = false; show("playScreen"); startMove(0); };
+$("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "🔇" : "🔊"; if (muted) stopVoice(); };
+function pause() { if (!running || paused) return; paused = true; stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause;
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now();
+  if (ph === "go" || ph === "count") { const m = MOVES[order[mi]], per = m.tempo[0] + m.tempo[1]; if (ph === "go") t = Math.floor(t / per) * per; ph = "wait"; savedT = t; } };
+let savedT = null;
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false; if (ph === "go" || ph === "count" || ph === "wait" || ph === "intro") { moveDoneThenEnd(); } else finish(); };
+function moveDoneThenEnd() { const k = order[mi]; if (!k) return finish(); moveDone(); const btns = [...$("acts").children]; btns.forEach((b) => { const f = b.onclick; b.onclick = () => { f(); running = false; finish(); }; }); }
+
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  if (running && !paused) { if (savedT != null && ph === "go") { t = savedT; savedT = null; } tick(dt); }
+  requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__oq = { get ph() { return ph; }, get mi() { return mi; }, get t() { return t; }, get records() { return records; }, skip: (s) => { t += s; } };
+</script>
+</body>
+</html>
