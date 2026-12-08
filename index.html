@@ -1,8 +1,93 @@
-<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>私人运动室</title>
-<style>body{margin:0;min-height:100vh;background:#183038;color:#fff8ec;font-family:"PingFang SC","Noto Sans SC",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:40px 20px;box-sizing:border-box}
-h1{color:#ffd97a;font-size:28px}a{display:block;width:min(100%,420px);box-sizing:border-box;margin:8px 0;padding:16px 18px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,230,170,.35);color:#fff8ec;text-decoration:none}
-b{color:#ffd97a;font-size:18px}span{display:block;font-size:14px;opacity:.85;margin-top:4px}</style></head><body>
-<h1>私人运动室</h1>
-<a href="morning-delivery/"><b>小岛晨间配送 · 训练 A</b><span>腿和推，约 8–12 分钟，需要一面墙</span></a>
-<a href="little-ferry/"><b>小小摆渡船</b><span>轻松活动和探索，约 2 分钟</span></a>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1e6">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>Nova's Fitness Studio · 小岛运动室</title>
+<style>
+:root{--paper:#f4f1e6;--ink:#30483f;--muted:#66786f;--line:#d6ddcf;--green:#365e4d;--cream:#fffdf6;--ochre:#9b6738;--sea:#c5e0df}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}button,a{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible{outline:3px solid #ad7740;outline-offset:3px}[hidden]{display:none!important}
+header{max-width:980px;margin:auto;padding:25px 20px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}.eyebrow{font-size:11px;letter-spacing:.15em;color:var(--ochre);font-weight:650}h1{margin:0;font-size:clamp(24px,5.5vw,38px);line-height:1.25;font-family:Georgia,"Songti SC",serif}header p{margin:5px 0;color:var(--muted);font-size:13px}.version{font-size:11px;color:var(--muted);white-space:nowrap}
+main{max-width:980px;margin:auto;padding:0 16px 32px}.paper{background:var(--cream);border:1px solid var(--line);border-radius:19px;padding:17px;margin:12px 0;box-shadow:0 5px 18px #30483f08}h2{font-size:19px;margin:0 0 5px}h3{font-size:16px;margin:0}p{margin:5px 0}.muted{color:var(--muted);font-size:13px}.map{position:relative;isolation:isolate;overflow:hidden;min-height:320px;border-radius:21px;background:var(--sea);border:1px solid #b5d4d0;padding:17px 10px 12px}.map svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}.map-top{position:relative;text-align:center;font-size:12px;letter-spacing:.08em;color:#41685c;font-weight:650}.places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 8px;align-items:center;margin:15px auto 7px;max-width:660px}.place{display:flex;min-height:91px;flex-direction:column;justify-content:center;align-items:center;text-decoration:none;text-align:center;background:#fffdf4e8;border:1px solid #b6c7ad;border-radius:16px;padding:7px 3px;color:var(--ink);box-shadow:0 4px 10px #375e4517;line-height:1.25}.place:hover:not([aria-disabled=true]){background:#fffdf6;border-color:var(--green);transform:translateY(-2px)}.place .symbol{font-size:29px;line-height:1.2;margin-bottom:5px}.place strong{font-size:13px}.place small{font-size:11px;color:var(--muted);margin-top:5px}.place.pending{background:#f0f0e2b5;box-shadow:none;border-style:dashed;color:#687967;cursor:default}.place.pending .symbol{opacity:.65}.map-foot{text-align:center;font-size:11px;color:#41685c}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.controls label{font-size:12px;color:var(--muted)}select{width:100%;display:block;margin-top:4px;padding:10px 5px;border:1px solid var(--line);border-radius:9px;background:#fffdf6;color:var(--ink);font:inherit;font-size:14px}.recommend{background:#edf2e7;padding:12px;border-radius:13px;margin-top:12px}.btn{display:inline-flex;align-items:center;justify-content:center;background:var(--green);color:#fff;border:1px solid var(--green);border-radius:999px;padding:10px 19px;min-height:44px;font-weight:650;text-decoration:none;gap:6px}.btn.secondary{color:var(--green);background:transparent}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}.split .paper{margin:0}.activity{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 0;text-decoration:none}.activity:first-of-type{border-top:0}.activity .arrow{color:var(--green);font-size:20px}.activity b{display:block}.activity span{font-size:12px;color:var(--muted)}.stat{font-family:Georgia,serif;font-size:31px;line-height:1.2}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.statbox{background:#edf2e7;padding:12px;border-radius:13px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.chip{font-size:12px;background:#edf2e7;border-radius:999px;padding:5px 9px}.rest{text-align:center}.resttime{font:44px Georgia,serif;margin:12px 0}.rest .actions{justify-content:center}.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+@media(max-width:620px){header{padding-top:18px}.split{grid-template-columns:1fr}.map{min-height:300px}.places{gap:10px 6px}.place{min-height:87px}.paper{padding:14px}.controls{gap:5px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}.place:hover{transform:none!important}}
+</style>
+</head>
+<body>
+<header><div><div class="eyebrow">NOVA'S FITNESS STUDIO</div><h1>欢迎回到小岛</h1><p>今天，给自己一点活动的时间。</p></div><span class="version">小岛 · 初建</span></header>
+<main>
+<section class="paper" aria-labelledby="today-title">
+<h2 id="today-title">今天怎么练？</h2><p class="muted">不用做完所有事，挑一件适合现在的就好。</p>
+<div class="controls"><label>我在哪里<select id="where"><option value="home">在家</option><option value="office">办公室</option><option value="outside">户外</option></select></label>
+<label>有多少时间<select id="time"><option value="3">2–3 分钟</option><option value="10" selected>约 10 分钟</option><option value="20">20 分钟以上</option></select></label>
+<label>今天的精力<select id="energy"><option value="low">有点累</option><option value="normal" selected>还不错</option><option value="high">想活动</option></select></label></div>
+<div class="recommend" aria-live="polite"><div class="eyebrow">今日推荐</div><h3 id="recTitle"></h3><p class="muted" id="recWhy"></p><div class="actions"><a class="btn" id="recLink" href="#rest">开始</a><button class="btn secondary" id="lazy" type="button">今天偷懒一下</button></div></div>
+</section>
+<section aria-label="小岛地点地图" class="map">
+<svg viewBox="0 0 800 480" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="waves" width="70" height="42" patternUnits="userSpaceOnUse"><path d="M8 23q12-7 24 0t24 0" fill="none" stroke="#f2fcf7" stroke-width="1.8" opacity=".8"/></pattern></defs><rect width="800" height="480" fill="url(#waves)"/><path d="M110 107Q170 32 304 59T490 49Q643 37 698 139T729 279Q701 408 564 417T337 437Q190 449 94 352T110 107Z" fill="#e6d9a8" stroke="#f5ead0" stroke-width="18"/><path d="M120 113Q180 51 300 71T488 61Q635 53 680 147T711 275Q692 392 554 399T332 417Q191 426 111 343T120 113Z" fill="#b3cca2"/><path d="M160 127Q279 219 403 155T643 141M170 343Q293 250 416 300T638 345M400 155Q360 230 416 300" stroke="#ead9b2" stroke-width="23" stroke-linecap="round" fill="none"/><path d="M110 260H66M690 255H750" stroke="#ac885f" stroke-width="12"/><g fill="#779e79" opacity=".6"><circle cx="137" cy="187" r="24"/><circle cx="650" cy="224" r="30"/><circle cx="274" cy="112" r="19"/><circle cx="527" cy="365" r="28"/><circle cx="305" cy="384" r="17"/></g></svg>
+<div class="map-top">小岛地图 · 选择一个地方出发</div>
+<div class="places">
+<a class="place" href="morning-delivery/"><span class="symbol" aria-hidden="true">⚓</span><strong>训练港口</strong><small>腿部 · 推力</small></a>
+<a class="place" href="little-ferry/"><span class="symbol" aria-hidden="true">⛵</span><strong>摆渡码头</strong><small>轻量探索</small></a>
+<a id="officePlace" class="place pending" aria-disabled="true"><span class="symbol" aria-hidden="true">✉️</span><strong>办公室急件</strong><small id="officeStatus">建设中</small></a>
+<a class="place" href="#rest"><span class="symbol" aria-hidden="true">🌿</span><strong>休息小屋</strong><small>自在恢复</small></a>
+<a class="place" href="#study"><span class="symbol" aria-hidden="true">📖</span><strong>Nova 的书房</strong><small>本周记录</small></a>
+<div class="place pending"><span class="symbol" aria-hidden="true">🌳</span><strong>林间小径</strong><small>建设中</small></div>
+<div class="place pending"><span class="symbol" aria-hidden="true">🍎</span><strong>魔法果园</strong><small>建设中</small></div>
+<div class="place pending"><span class="symbol" aria-hidden="true">🌟</span><strong>体感游乐场</strong><small>建设中</small></div>
+<div class="place pending"><span class="symbol" aria-hidden="true">🏡</span><strong>小岛新地点</strong><small>未来开放</small></div>
+</div><div class="map-foot">建设中的地点会逐步开放，不需要完成训练才能回来。</div>
+</section>
+<div class="split" style="margin-top:12px">
+<section class="paper" aria-labelledby="available-title"><h2 id="available-title">已经开放</h2>
+<a class="activity" href="morning-delivery/"><div><b>小岛晨间配送</b><span>8–12 分钟 · 深蹲或坐站、扶墙推</span></div><span class="arrow">›</span></a>
+<a class="activity" href="little-ferry/"><div><b>小小摆渡船</b><span>轻量活动 · 可触屏探索，不算正式力量课</span></div><span class="arrow">›</span></a>
+<a class="activity" id="officeActivity" href="office-quick/" hidden><div><b>办公室急件</b><span>约 2–3 分钟 · 无镜头 · 需要稳固支撑</span></div><span class="arrow">›</span></a>
+<a class="activity" href="#rest"><div><b>给自己一点休息</b><span>1 分钟 · 不计训练量</span></div><span class="arrow">›</span></a>
+</section>
+<section class="paper" id="study" aria-labelledby="study-title"><h2 id="study-title">Nova 的书房</h2><p class="muted">最近七个自然日 · 只读本机已确认的共用记录</p><div class="statgrid"><div class="statbox"><div class="stat" id="sessions">0</div><span class="muted">活动次数</span></div><div class="statbox"><div class="stat" id="sets">0</div><span class="muted">已确认动作组</span></div></div><div id="areas" class="chips"></div><p class="muted" id="lastRecord"></p><p class="muted">这不是完整的周训练计划，也不把教学、休息或触屏游戏计作运动分钟。旧版详细记录仍留在原处。</p></section>
+</div>
+<section class="paper rest" id="rest"><h2>休息小屋</h2><p class="muted">可以坐着，也可以站稳。让肩膀放松，自然呼吸。不用追着节拍，也不必做任何动作。</p><div class="resttime" id="restClock" role="timer" aria-label="休息剩余时间">1:00</div><div class="actions"><button class="btn" id="restStart">休息一分钟</button><button class="btn secondary" id="restReset">重置</button></div><p class="muted" id="restMsg" aria-live="polite">休息不计入运动记录。</p></section>
+<p class="footer">一座正在生长的私人运动室 · 不需要完美的一天才可以回来</p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let officeReady=false;
+const options={training:{title:"训练港口 · 小岛晨间配送",href:"morning-delivery/"},ferry:{title:"摆渡码头 · 小小摆渡船",href:"little-ferry/"},office:{title:"办公室急件",href:"office-quick/"},rest:{title:"休息小屋 · 自在恢复",href:"#rest"}};
+function recommend(forceRest=false){
+ const where=$("where").value,time=Number($("time").value),energy=$("energy").value;
+ let key="rest",why="今天可以先放松一分钟，不用完成任何训练。";
+ if(!forceRest&&energy!=="low"){
+  if(where==="home"&&time>=10){key="training";why="有时间做一节腿部和上肢推力训练，按自己的节奏完成。";}
+  else if(where==="office"&&officeReady){key="office";why="不用摄像头或躺地。确认椅子和支撑稳固、有合适空间再开始。";}
+  else if(where==="home"&&time<=3){key="ferry";why="短时间轻松探索，实际耗时随玩法变化；不当作正式力量训练。";}
+  else if(where==="outside"){why="户外有声冒险还没开放。也可以自行散步，不需要盯屏幕。";}
+  else if(where==="office"){why="办公室急件尚未开放。先给自己一点休息时间。";}
+ }
+ const a=options[key];$("recTitle").textContent=a.title;$("recWhy").textContent=why;$("recLink").href=a.href;
+}
+["where","time","energy"].forEach(id=>$(id).addEventListener("change",()=>recommend()));
+$("lazy").onclick=()=>recommend(true);
+recommend();
+async function checkOffice(){try{const response=await fetch("office-quick/index.html",{cache:"no-store"});if(!response.ok)return;const body=await response.text();if(!body.includes("办公室急件")||!body.includes('id="lenSeg"'))return;officeReady=true;const a=$("officePlace");a.href="office-quick/";a.classList.remove("pending");a.removeAttribute("aria-disabled");$("officeStatus").textContent="2–3 分钟";$("officeActivity").hidden=false;recommend()}catch{}}
+checkOffice();
+function readLog(){try{const raw=JSON.parse(localStorage.getItem("studioLog")||"[]");if(!Array.isArray(raw))return [];const ids=new Set();return raw.filter(x=>x&&x.source==="confirmed"&&typeof x.id==="string"&&!ids.has(x.id)&&Number.isFinite(Date.parse(x.at))&&Array.isArray(x.moves)&&x.moves.some(m=>m&&Number.isInteger(m.sets)&&m.sets>0)&&ids.add(x.id));}catch{return []}}
+const labels={"morning-delivery":"小岛晨间配送","office-quick":"办公室急件"};
+const groups={sit:"腿部",squat:"腿部",wallpush:"上肢推",deskpush:"上肢推",calf:"小腿",squeeze:"肩背活动",balance:"平衡"};
+function study(){const now=new Date(),cut=new Date(now.getFullYear(),now.getMonth(),now.getDate()-6);const log=readLog().filter(x=>Date.parse(x.at)<=now.getTime()).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));const week=log.filter(x=>Date.parse(x.at)>=cut.getTime());$("sessions").textContent=week.length;
+ const moves=week.flatMap(x=>x.moves).filter(m=>m&&Number.isInteger(m.sets)&&m.sets>0);$("sets").textContent=moves.reduce((n,m)=>n+m.sets,0);
+ const el=$("areas");el.replaceChildren();[...new Set(moves.map(m=>groups[m.move]).filter(Boolean))].forEach(g=>{const chip=document.createElement("span");chip.className="chip";chip.textContent=g;el.append(chip)});
+ $("lastRecord").textContent=log.length?"最近记录："+(labels[log[0].activity]||"已确认活动")+" · "+new Date(log[0].at).toLocaleDateString("zh-CN"):"还没有共用记录。新活动完成后会在这里出现。";
+}
+study();window.addEventListener("pageshow",study);window.addEventListener("storage",study);
+let left=60,active=false,timer=null;
+function renderRest(){const s=Math.max(0,left);$("restClock").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");$("restStart").textContent=active?"暂停":s===0?"再休息一分钟":s===60?"休息一分钟":"继续";}
+function pauseRest(){active=false;clearInterval(timer);timer=null;renderRest()}
+$("restStart").onclick=()=>{if(active){pauseRest();return}if(left===0)left=60;active=true;$("restMsg").textContent="按你舒服的方式休息。";renderRest();timer=setInterval(()=>{left--;if(left<=0){left=0;pauseRest();$("restMsg").textContent="一分钟到了。想再休息也可以。"}renderRest()},1000)};
+$("restReset").onclick=()=>{pauseRest();left=60;renderRest();$("restMsg").textContent="休息不计入运动记录。"};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&active){pauseRest();$("restMsg").textContent="休息计时已暂停。"}});
+</script>
 </body></html>
