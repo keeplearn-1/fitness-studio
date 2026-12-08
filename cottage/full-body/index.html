@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>全身 · 基础课</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; min-height:100%; }
+  body { background:radial-gradient(circle at 50% 0%, #4a6a52, #1a2c26 70%); color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  .wrap { max-width:460px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 14px) 18px calc(env(safe-area-inset-bottom,0px) + 28px); text-align:center; }
+  h1 { font-size:26px; color:var(--gold); margin:4px 0; } h2 { font-size:21px; color:var(--gold); margin:6px 0; }
+  .box { text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; font-size:15px; line-height:1.7; }
+  .box h3 { margin:0 0 4px; font-size:16px; color:var(--gold); }
+  .q { margin:12px 0 4px; font-size:15px; text-align:left; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chips button { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--cream); border-radius:14px; padding:9px 14px; font-size:15px; font-family:inherit; }
+  .chips button.on { background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border-color:transparent; font-weight:700; }
+  .btn { display:block; width:100%; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:18px; font-weight:700; padding:13px 20px; font-family:inherit; margin-top:10px; text-decoration:none; text-align:center; }
+  .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
+  .row { display:flex; gap:8px; } .row .btn { flex:1; }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .tag { border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:13px; }
+  .icon { background:rgba(0,0,0,.25); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:42px; height:42px; font-size:16px; margin-left:6px; }
+  .fig { background:#fffaf0; border-radius:14px; padding:6px; display:flex; gap:6px; justify-content:center; color:#3b2f22; font-size:12px; margin:8px 0; }
+  .cue { font-size:23px; line-height:1.4; margin:10px 0 2px; min-height:2.6em; }
+  .count { font-size:58px; font-weight:700; color:var(--gold); margin:0; min-height:1.1em; }
+  .bar { height:8px; background:rgba(255,255,255,.12); border-radius:6px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; width:0; background:var(--mint); }
+  .note { font-size:13px; opacity:.75; line-height:1.55; }
+  .stepper { display:flex; align-items:center; justify-content:center; gap:18px; margin:8px 0; }
+  .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
+  .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
+  .plan li { margin:3px 0; } .plan { padding-left:20px; margin:4px 0; }
+  .overlay { position:fixed; inset:0; background:rgba(10,20,18,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; z-index:5; }
+  .overlay .btn { max-width:320px; }
+  .story { font-size:15px; line-height:1.6; background:rgba(255,248,236,.95); color:#2d3a3a; border-radius:14px; padding:8px 12px; text-align:left; margin:6px 0; }
+  .story b { color:#9a6a12; font-size:13px; display:block; }
+  svg.tea { width:100%; height:120px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="setup">
+  <h1>全身 · 基础课</h1>
+  <p class="note" style="font-size:15px">蹲、髋铰链、单腿、推、拉、核心，两个动作一组轮流做：一边练，另一边在休息。</p>
+  <div class="story"><b>莫斯</b>茶亭被昨晚的风吹得七零八落。能帮我搭一下吗？搬木板、拉屋顶、挂灯笼，一样一样来。</div>
+  <div class="box"><h3>今天的情况</h3><div id="ctxLine"></div><a href="../" class="note" style="color:var(--mint)">改一下</a></div>
+  <div class="q">练多久？</div><div class="chips" id="lenChips"><button data-v="5">5 分钟</button><button data-v="10">10 分钟</button><button data-v="20">20 分钟</button></div>
+  <div class="q">强度？</div><div class="chips" id="intChips"><button data-v="light">轻一点</button><button data-v="normal">平常</button><button data-v="good">状态好</button></div>
+  <div class="box"><h3>今天的动作</h3><ul class="plan" id="planList"></ul><p class="note" id="planNote"></p></div>
+  <button class="btn" id="goBtn">开始搭茶亭</button>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div>
+
+<div class="wrap" id="play" hidden>
+  <div class="top"><span class="tag" id="tag"></span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+  <svg class="tea" id="tea" viewBox="0 0 300 120"></svg>
+  <div id="figBox"></div>
+  <div class="cue" id="cue"></div>
+  <p class="count" id="count"></p>
+  <div class="bar"><i id="bar"></i></div>
+  <p class="note" id="hint"></p>
+  <div id="acts"></div>
+</div>
+
+<div class="overlay" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+<div class="wrap" id="end" hidden></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ctx = S.getContext();
+if (!S.contextIsToday(ctx)) location.replace("../");
+const PAIRS = [["squat", "push"], ["hinge", "pull"], ["single", "core"]];
+const PART = ["搬木板，立起墙", "拉起屋顶", "挂上灯笼"];
+let len = ctx && ctx.minutes >= 20 ? 20 : ctx && ctx.minutes >= 10 ? 10 : 5, inten = ctx && (ctx.body === "gentle" || ctx.energy === "low") ? "light" : ctx && ctx.energy === "good" ? "good" : "normal";
+function chips(id, val, fn) { document.querySelectorAll(`#${id} button`).forEach((b) => { b.classList.toggle("on", b.dataset.v === String(val)); b.onclick = () => { fn(b.dataset.v); chips(id, b.dataset.v, fn); buildPlan(); }; }); }
+
+// ---------- plan ----------
+let plan = null;
+function buildPlan() {
+  if (ctx.body === "gentle") { inten = "light"; if (len > 10) len = 10; }
+  const pairs = len === 5 ? PAIRS.slice(0, 2) : PAIRS, rounds = len === 20 ? 2 : 1;
+  const moves = {}, skipped = [];
+  pairs.flat().forEach((p) => {
+    const L = S.levelOf(p), want = inten === "light" ? L.lvl - 1 : L.lvl, pk = S.pickVersion(p, ctx, want);
+    if (!pk) { skipped.push(S.PATTERNS[p].name); return; }
+    const v = pk.v, light = inten === "light";
+    moves[p] = { p, v, idx: pk.idx, atLevel: pk.idx === L.lvl, reps: v.unit === "reps" ? (light ? Math.max(6, L.reps - 2) : L.reps) : null, hold: v.unit === "sec" ? (light ? Math.max(15, (L.hold || 20) - 5) : (L.hold || v.hold || 20)) : null, sets: [], planned: 0 };
+  });
+  const seq = [{ t: "warm" }];
+  for (let r = 0; r < rounds; r++) pairs.forEach((pr, pi) => { const ok = pr.filter((p) => moves[p]); ok.forEach((p) => { moves[p].planned++; seq.push({ t: "set", p, pi, r }); }); if (ok.length) seq.push({ t: "rest", pi, r }); });
+  seq.push({ t: "cool" });
+  plan = { pairs, rounds, moves, seq, skipped };
+  $("planList").innerHTML = Object.values(moves).map((m) => `<li><b>${S.PATTERNS[m.p].name}</b>：${m.v.name} · ${m.reps ? m.reps + " 个" : m.hold + " 秒"}${m.v.sides ? "（每边）" : ""} × ${m.planned} 组${m.v.activityOnly ? "（活动，不算拉力训练）" : ""}</li>`).join("");
+  $("planNote").textContent = [skipped.length ? `今天的条件做不了：${skipped.join("、")}，先跳过。` : "", inten === "light" ? "轻一点：每个动作降一级、少做几个。" : "", "热身和放松也算在时间里。"].filter(Boolean).join(" ");
+}
+$("ctxLine").textContent = S.contextLine(ctx);
+chips("lenChips", len, (v) => (len = +v)); chips("intChips", inten, (v) => (inten = v)); buildPlan();
+
+// ---------- teahouse picture: parts fill in as sets are confirmed ----------
+function drawTea(final) {
+  const done = PAIRS.map((pr) => { const ms = pr.map((p) => plan.moves[p]).filter(Boolean); const pl = ms.reduce((a, m) => a + m.planned, 0), d = ms.reduce((a, m) => a + m.sets.length, 0); return pl ? d / pl : null; });
+  const op = (k) => (done[k] == null ? .12 : .15 + .85 * done[k]);
+  const lit = done[2] != null && done[2] >= 1, glow = final && lit;
+  $("tea").innerHTML = `<rect x="0" y="104" width="300" height="16" fill="#6b8f6a" opacity=".6"/>
+    <g opacity="${op(0)}"><rect x="95" y="58" width="110" height="46" fill="#c79b6a"/><rect x="138" y="74" width="24" height="30" fill="#7a5233"/><rect x="104" y="66" width="20" height="16" fill="#fff3c4" opacity="${glow ? 1 : .5}"/><rect x="176" y="66" width="20" height="16" fill="#fff3c4" opacity="${glow ? 1 : .5}"/></g>
+    <g opacity="${op(1)}"><path d="M82 60 L150 20 L218 60 Z" fill="#a2563b"/><rect x="146" y="10" width="8" height="14" fill="#a2563b"/></g>
+    <g opacity="${op(2)}"><line x1="86" y1="60" x2="214" y2="60" stroke="#7a5233" stroke-width="2"/>${[100, 130, 170, 200].map((x) => `<circle cx="${x}" cy="70" r="6" fill="${glow ? "#ffd97a" : "#e39b5b"}"/>${glow ? `<circle cx="${x}" cy="70" r="13" fill="#ffd97a" opacity=".25"/>` : ""}`).join("")}</g>
+    <text x="40" y="100" font-size="26">🐢</text>`;
+}
+
+// ---------- session ----------
+let si = -1, ev = null, ph = "idle", t = 0, lastKey = null, paused = false, running = false, side = 0, startedAt = 0, autoT = 0, autoOn = false, ended = false;
+const seen = S.store.get("cottageSeen", {});
+function acts(list) { $("acts").innerHTML = ""; list.forEach(([label, fn, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = label; b.onclick = fn; $("acts").appendChild(b); }); }
+function story(who, text) { $("hint").innerHTML = `<div class="story"><b>${who}</b>${text}</div>`; S.say(text); }
+function figOf(v) { return `<div class="fig"><div>${v.a}<div>起始</div></div><div>${v.b}<div>过程</div></div></div>`; }
+function remainingSets(p) { return plan.seq.slice(si + 1).filter((e) => e.t === "set" && e.p === p).length; }
+function next() { startEv(si + 1); }
+function startEv(i) {
+  si = i; ev = plan.seq[i]; t = 0; lastKey = null; side = 0; autoOn = false; S.stopVoice(); drawTea();
+  if (!ev) return finish();
+  $("figBox").innerHTML = ""; $("count").textContent = ""; $("bar").style.width = "0";
+  if (ev.t === "warm") {
+    ph = "timed"; ev.dur = len === 20 ? 150 : len === 10 ? 90 : 45;
+    ev.cues = [[0, "原地踏步，手臂自然摆"], [ev.dur * .3, "肩膀往后绕圈"], [ev.dur * .55, "半蹲几下，很轻"], [ev.dur * .8, "身体左右转一转"]];
+    $("tag").textContent = "热身"; story("莫斯", "先把身体活动开，木板不急。"); acts([["跳过热身", () => next(), true]]);
+  } else if (ev.t === "cool") {
+    ph = "timed"; ev.dur = len === 20 ? 100 : len === 10 ? 60 : 30;
+    ev.cues = [[0, "站着，双手抱胸，慢慢左右转身"], [ev.dur * .4, "一脚在前一脚在后，后腿那侧的髋往前送"], [ev.dur * .75, "慢慢呼吸"]];
+    $("tag").textContent = "放松"; story("莫斯", "茶亭搭好了。慢慢放松一下，我去烧水。"); acts([["跳过放松", () => next(), true]]);
+  } else if (ev.t === "rest") {
+    const m = plan.pairs[ev.pi].map((p) => plan.moves[p]).filter(Boolean);
+    const pairDone = m.every((x) => remainingSets(x.p) === 0);
+    ph = "rest"; ev.dur = inten === "light" ? 40 : 30;
+    $("tag").textContent = "休息"; $("cue").innerHTML = `休息 <b id="restN">${ev.dur}</b> 秒`;
+    if (pairDone && m.some((x) => x.sets.length)) story("莫斯", ["墙立起来了！屋顶还空着。", "屋顶也拉上去了！就差灯笼。", "灯笼挂好了。"][ev.pi]);
+    else $("hint").textContent = "喝口水。歇好了随时开始。";
+    acts([["歇好了，继续", () => next()], ["接下来都少做点", () => { Object.values(plan.moves).forEach((x) => { if (x.reps) x.reps = Math.max(4, x.reps - 2); if (x.hold) x.hold = Math.max(10, x.hold - 5); }); x$hint("好，接下来每个动作都少一点。"); }, true], ["今天就到这里", () => finish(), true]]);
+  } else if (ev.t === "set") setIntro();
+}
+function x$hint(s) { $("hint").textContent = s; }
+function setIntro() {
+  const m = plan.moves[ev.p], v = m.v, first = !seen[v.id];
+  ph = "intro"; $("tag").textContent = `${PART[ev.pi]} · ${S.PATTERNS[ev.p].name}${plan.rounds > 1 ? ` · 第 ${ev.r + 1} 轮` : ""}`;
+  $("figBox").innerHTML = figOf(v); $("cue").textContent = v.name;
+  const dose = m.reps ? `${m.reps} 个` : `${m.hold} 秒`;
+  $("hint").textContent = `${first ? v.how + " " : ""}练到：${S.PATTERNS[ev.p].parts}。这组 ${dose}${v.sides ? "，每边" : ""}。${v.activityOnly ? "（这是活动，还不算真正的拉力训练。）" : ""}`;
+  S.say(first ? `${v.name}。${v.how}` : `下一个，${v.name}，${dose}。`);
+  if (first) { seen[v.id] = 1; S.store.set("cottageSeen", seen); }
+  autoT = 0; autoOn = !first; if (autoOn) $("hint").textContent += " 10 秒后自动开始。";
+  acts([["开始", () => go()], ["这组少做点", () => { if (m.reps) m.reps = Math.max(4, m.reps - 2); if (m.hold) m.hold = Math.max(10, m.hold - 5); setIntro(); }, true], ["这个动作今天跳过", () => skipMove(ev.p), true]]);
+}
+function skipMove(p) {
+  // drop the remaining sets of this move; sets already confirmed stay
+  plan.seq = plan.seq.filter((e, k) => k <= si || !(e.t === "set" && e.p === p));
+  plan.moves[p].planned = plan.moves[p].sets.length + 0; plan.moves[p].skipped = true;
+  if (plan.seq[si] && plan.seq[si].t === "set" && plan.seq[si].p === p) { plan.seq.splice(si, 1); si--; }
+  next();
+}
+function go() { ph = "wait"; autoOn = false; acts([["这组做完了", () => setDone()]]); }
+function tick(dt) {
+  if (!ev) return;
+  if (ph === "intro" && autoOn) { autoT += dt; if (autoT > 10) go(); else $("count").textContent = ""; $("bar").style.width = `${clamp(autoT / 10, 0, 1) * 100}%`; return; }
+  if (ph === "timed") {
+    let ci = 0; ev.cues.forEach((c, k) => { if (t >= c[0]) ci = k; });
+    if (ci !== ev.ci) { ev.ci = ci; $("cue").textContent = ev.cues[ci][1]; S.say(ev.cues[ci][1]); }
+    t += dt; $("bar").style.width = `${clamp(t / ev.dur, 0, 1) * 100}%`; if (t >= ev.dur && S.voiceIdle()) next(); return;
+  }
+  if (ph === "rest") { t += dt; const n = Math.max(0, Math.ceil(ev.dur - t)), el = $("restN"); if (el) el.textContent = n; $("bar").style.width = `${clamp(t / ev.dur, 0, 1) * 100}%`;
+    if (t >= ev.dur && !ev.rang) { ev.rang = true; S.say("休息够了，想多歇就多歇。"); } return; }
+  if (ph === "wait") { if (S.voiceIdle()) { ph = "count"; t = 0; lastKey = null; } return; }
+  if (ph === "count") { const c = 3 - Math.floor(t); if (c !== lastKey) { lastKey = c; S.say(String(c), true); $("count").textContent = c; } t += dt; if (t >= 3) { ph = "go"; t = 0; lastKey = null; } return; }
+  if (ph === "switch") { t += dt; if (t >= 5) { side = 1; ph = "count"; t = 0; lastKey = null; } return; }
+  if (ph !== "go") return;
+  const m = plan.moves[ev.p], v = m.v; t += dt;
+  if (v.unit === "sec") {
+    const left = Math.ceil(m.hold - t); if (left !== lastKey) { lastKey = left; $("count").textContent = Math.max(0, left); if (left === m.hold - 0 || left === 10 || left === 5 || (left <= 3 && left > 0)) S.say(left === m.hold ? v.words[0] : String(left), true); }
+    $("bar").style.width = `${clamp(t / m.hold, 0, 1) * 100}%`;
+    if (t >= m.hold) sideOrDone(v); return;
+  }
+  const per = v.tempo[0] + v.tempo[1], rep = Math.floor(t / per), p = t % per;
+  if (rep >= m.reps) return sideOrDone(v);
+  const key = rep * 2 + (p >= v.tempo[0] ? 1 : 0);
+  if (key !== lastKey) { lastKey = key; $("count").textContent = rep + 1; $("cue").textContent = p < v.tempo[0] ? v.words[0] : v.words[1];
+    S.say(p < v.tempo[0] ? (rep === 0 ? v.words[0] : `${rep + 1}，${v.words[0]}`) : v.words[1], true); }
+  $("bar").style.width = `${clamp(t / (per * m.reps), 0, 1) * 100}%`;
+}
+function sideOrDone(v) {
+  if (v.sides && side === 0) { ph = "switch"; t = 0; S.say("换另一边。", true); $("cue").textContent = "换另一边"; $("count").textContent = ""; return; }
+  ph = "asked"; S.say("这组够了。", true); setTimeout(() => { if (ph === "asked") setDone(); }, 800);
+}
+function setDone() {
+  const m = plan.moves[ev.p], v = m.v, early = ph === "go" || ph === "count" || ph === "wait"; ph = "confirm"; S.stopVoice();
+  const target = m.reps || m.hold, unit = m.reps ? "个" : "秒";
+  let val = target;
+  if (early && v.unit === "reps" && side === 0) { const per = v.tempo[0] + v.tempo[1]; val = clamp(Math.floor(t / per) + (t % per > .5 ? 1 : 0), 0, target); }
+  $("figBox").innerHTML = `<div class="stepper"><button id="mm">−</button><b id="vv">${val}</b><button id="pp">＋</button></div>`;
+  $("cue").textContent = `${v.name}实际做了${m.reps ? "几个" : "几秒"}${v.sides ? "（每边）" : ""}？`; $("count").textContent = ""; $("hint").textContent = "节拍只是带拍子，按你实际做的来。";
+  const okText = () => (val > 0 ? `我做了 ${val} ${unit}` : `0 ${unit}（不记）`);
+  acts([[okText(), () => record(val > 0 ? { status: "counted", value: val } : null)], ["做了，但没数", () => record({ status: "setOnly" }), true], ["这组没做", () => record(null), true]]);
+  const btn = $("acts").firstChild, upd = () => { $("vv").textContent = val; btn.textContent = okText(); };
+  $("mm").onclick = () => { val = Math.max(0, val - (m.hold ? 5 : 1)); upd(); }; $("pp").onclick = () => { val = Math.min(m.hold ? 120 : 30, val + (m.hold ? 5 : 1)); upd(); };
+}
+function record(r) {
+  const m = plan.moves[ev.p];
+  if (r) m.sets.push({ ...r, target: m.reps || m.hold, version: m.v.id }); drawTea();
+  if (remainingSets(ev.p) === 0 && m.sets.length && !m.feel) return askFeel(m);
+  next();
+}
+function askFeel(m) {
+  ph = "feel"; $("figBox").innerHTML = ""; $("count").textContent = "";
+  $("cue").textContent = `${m.v.name}今天做完了，感觉怎样？`; $("hint").textContent = "用来调下次的量。";
+  acts([["很轻松", () => { m.feel = "easy"; next(); }], ["适中，还能再做两三个", () => { m.feel = "ok"; next(); }, true], ["太吃力", () => { m.feel = "hard"; next(); }, true]]);
+}
+
+// ---------- progression: double progression, one change at a time, level changes only on her OK ----------
+function progress() {
+  const out = [];
+  Object.values(plan.moves).forEach((m) => {
+    if (!m.sets.length || !m.feel || !m.atLevel) return;
+    const L = { ...S.levelOf(m.p) }, counted = m.sets.filter((s) => s.status === "counted"), hitAll = counted.length === m.sets.length && counted.every((s) => s.value >= s.target);
+    const sec = m.v.unit === "sec", name = S.PATTERNS[m.p].name, lad = S.PATTERNS[m.p].ladder;
+    if (m.feel === "easy" && inten !== "light" && hitAll) {
+      if (!sec && L.reps < 12) { L.reps = Math.min(12, L.reps + 2); L.easy = 0; out.push(`${name}：下次每组 ${L.reps} 个。`); }
+      else if (sec && (L.hold || 20) < 40) { L.hold = Math.min(40, (L.hold || 20) + 5); L.easy = 0; out.push(`${name}：下次撑 ${L.hold} 秒。`); }
+      else { L.easy = (L.easy || 0) + 1; if (L.easy >= 2 && L.lvl < lad.length - 1) out.push({ p: m.p, up: lad[L.lvl + 1].name, name }); }
+    } else if (m.feel === "hard") {
+      if (!sec && L.reps > 6) { L.reps -= 2; out.push(`${name}：下次少 2 个，每组 ${L.reps} 个。`); }
+      else if (sec && (L.hold || 20) > 15) { L.hold -= 5; out.push(`${name}：下次撑 ${L.hold} 秒。`); }
+      else if (L.lvl > 0) out.push({ p: m.p, down: lad[L.lvl - 1].name, name });
+      L.easy = 0;
+    } else if (m.feel === "ok") L.easy = 0;
+    S.saveLevel(m.p, L);
+  });
+  return out;
+}
+
+function finish() {
+  if (ended) return; ended = true; running = false; S.stopVoice(); $("pauseScreen").hidden = true; $("play").hidden = true;
+  const ms = Object.values(plan.moves).filter((m) => m.sets.length), mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  if (ms.length) S.appendLog({ id: "cf" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-full", source: "confirmed", minutes: mins, intensity: inten,
+    moves: ms.map((m) => ({ pattern: m.p, move: m.v.id, sets: m.sets.length, reps: m.sets.every((s) => s.status === "counted") ? m.sets.reduce((a, s) => a + s.value, 0) : null, unit: m.v.unit, activityOnly: !!m.v.activityOnly })) });
+  const adv = progress();
+  const parts = PAIRS.map((pr, k) => pr.some((p) => plan.moves[p] && plan.moves[p].sets.length)).map((d, k) => (d ? "✅ " : "… ") + PART[k]);
+  const allDone = parts.every((x) => x.startsWith("✅"));
+  const lines = ms.map((m) => `<b>${S.PATTERNS[m.p].name}</b>（${m.v.name}）：${m.sets.map((s) => (s.status === "counted" ? s.value + (m.v.unit === "sec" ? " 秒" : " 个") : "做了没数")).join(" + ")}${m.v.sides ? "（每边）" : ""} · 练到${S.PATTERNS[m.p].parts}${m.v.activityOnly ? "（活动）" : ""}`);
+  $("end").hidden = false;
+  $("end").innerHTML = `<h2>${ms.length ? (allDone ? "茶亭搭好了" : "茶亭搭了一部分") : "今天先到这里"}</h2>
+    <svg class="tea" id="tea2" viewBox="0 0 300 120"></svg>
+    <div class="story"><b>莫斯</b>${ms.length ? (allDone ? "灯一亮，整个码头都看得见。第一杯茶给你。" : "剩下的我和邻居们慢慢弄，你已经帮了大忙。") : "茶亭不急，改天再来。"}</div>
+    <div class="box"><h3>今日身体收获</h3>${lines.length ? lines.join("<br>") : "这次没有记下完成的动作，没关系。"}<br><span class="note">本次总用时约 ${mins} 分钟（含热身和休息）。只记你确认过的。</span></div>
+    <div class="box"><h3>下次会怎样</h3><div id="adv">${adv.filter((a) => typeof a === "string").join("<br>") || "保持现在的量。"}</div></div>
+    <a class="btn" href="../">回训练小屋</a>`;
+  $("tea").id = "teaOld"; $("tea2").id = "tea"; drawTea(true);
+  adv.filter((a) => typeof a === "object").forEach((a) => {
+    const d = document.createElement("div"); d.className = "box";
+    d.innerHTML = a.up ? `<h3>${a.name}升一级？</h3>连续两次都觉得轻松。下次试试「${a.up}」吗？` : `<h3>${a.name}降一级？</h3>已经是最少的量了还觉得吃力。下次换成「${a.down}」吗？`;
+    const y = document.createElement("button"); y.className = "btn"; y.textContent = "好"; const n = document.createElement("button"); n.className = "btn ghost"; n.textContent = "先不";
+    y.onclick = () => { const L = S.levelOf(a.p); L.lvl += a.up ? 1 : -1; L.reps = 8; L.hold = 20; L.easy = 0; S.saveLevel(a.p, L); d.innerHTML = `<h3>好，下次换成「${a.up || a.down}」。</h3>`; };
+    n.onclick = () => { d.innerHTML = "<h3>好，先保持。</h3>"; };
+    d.appendChild(y); d.appendChild(n); $("adv").parentElement.after(d);
+  });
+}
+
+// ---------- controls ----------
+$("goBtn").onclick = () => { buildPlan(); if (!Object.keys(plan.moves).length) { alert("今天的条件下没有能做的动作，回小屋改一下今天的情况吧。"); return; } $("setup").hidden = true; $("play").hidden = false; running = true; startedAt = Date.now(); startEv(0); };
+$("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
+function pause() { if (!running || paused || ended) return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now();
+  if (ph === "go" || ph === "count") { const m = plan.moves[ev.p], v = m.v; if (ph === "go" && v.unit === "reps") { const per = v.tempo[0] + v.tempo[1]; resumeT = Math.floor(t / per) * per; } else if (ph === "go") resumeT = t; ph = "wait"; }
+  if (ph === "timed") ev.ci = -1; };
+let resumeT = null;
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false;
+  if (ev && ev.t === "set" && ["wait", "count", "go", "switch"].includes(ph)) { setDone(); [...$("acts").children].forEach((b) => { const f = b.onclick; b.onclick = () => { f(); finish(); }; }); }
+  else finish(); };
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
+  if (running && !paused && !ended) { if (resumeT != null && ph === "go") { t = resumeT; resumeT = null; } tick(dt); }
+  requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__cf = { get ph() { return ph; }, get ev() { return ev; }, get plan() { return plan; }, get t() { return t; }, skip: (s) => { t += s; }, levels: () => S.levels() };
+</script>
+</body>
+</html>

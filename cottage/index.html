@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>训练小屋</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; min-height:100%; }
+  body { background:radial-gradient(circle at 50% 0%, #4a6a52, #1a2c26 70%); color:var(--cream); font-family:var(--font); -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  .wrap { max-width:460px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 18px) 18px calc(env(safe-area-inset-bottom,0px) + 30px); }
+  h1 { font-size:28px; color:var(--gold); margin:4px 0 2px; letter-spacing:2px; text-align:center; }
+  .sub { text-align:center; opacity:.85; font-size:15px; margin:0 0 14px; line-height:1.6; }
+  .box { background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; font-size:15px; line-height:1.7; }
+  .box h3 { margin:0 0 6px; font-size:16px; color:var(--gold); }
+  .q { margin:12px 0 4px; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chips button { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--cream); border-radius:14px; padding:8px 13px; font-size:14px; font-family:inherit; }
+  .chips button.on { background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border-color:transparent; font-weight:700; }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:18px; font-weight:700; padding:13px 20px; font-family:inherit; margin-top:14px; }
+  .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
+  .course { display:block; text-decoration:none; color:var(--cream); background:rgba(255,255,255,.07); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; }
+  .course.rec { border:2px solid var(--gold); background:rgba(255,217,122,.12); }
+  .course b { color:var(--gold); font-size:17px; } .course span { display:block; font-size:13px; opacity:.85; line-height:1.55; margin-top:3px; }
+  .course.soon { opacity:.5; }
+  .pill { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-left:6px; vertical-align:2px; }
+  .bars { display:grid; grid-template-columns:auto 1fr auto; gap:6px 10px; align-items:center; font-size:14px; }
+  .bar { height:8px; background:rgba(255,255,255,.12); border-radius:6px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--mint); }
+  .note { font-size:13px; opacity:.72; line-height:1.55; }
+  a.link { color:var(--mint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>训练小屋</h1>
+  <p class="sub">练得有效：每节课有明确的目标、强度和进阶。</p>
+
+  <div id="ctxForm" hidden>
+    <div class="box">
+      <h3>先说说今天的情况</h3>
+      <p class="note" style="margin:0">填一次，今天一整天都用这一份。课会按它自动挑你能做的动作版本。</p>
+      <div class="q">在哪里？</div><div class="chips" data-k="place" data-one><button data-v="home">在家</button><button data-v="office">办公室</button><button data-v="outdoor">外面</button><button data-v="other">别处</button></div>
+      <div class="q">空间有多大？</div><div class="chips" data-k="space" data-one><button data-v="tiny">只能原地站</button><button data-v="small">能蹲、能退一步</button><button data-v="room">能伸开手脚</button></div>
+      <div class="q">今天能做地板上的动作吗？</div><div class="chips" data-k="floor" data-one><button data-v="no">不能</button><button data-v="yes">能</button></div>
+      <div class="q">身边有什么？（可以多选）</div><div class="chips" data-k="gear"><button data-v="chair">椅子</button><button data-v="wall">空墙</button><button data-v="desk">稳的桌子</button><button data-v="backpack">背包</button><button data-v="doorframe">结实的门框</button><button data-v="band">弹力带</button></div>
+      <div class="q">旁边有人吗？</div><div class="chips" data-k="privacy" data-one><button data-v="alone">就我一个</button><button data-v="people">有人</button></div>
+      <div class="q">精力怎么样？</div><div class="chips" data-k="energy" data-one><button data-v="low">有点累</button><button data-v="ok">还行</button><button data-v="good">状态不错</button></div>
+      <div class="q">身体呢？</div><div class="chips" data-k="body" data-one><button data-v="normal">正常</button><button data-v="gentle">今天想轻一点</button></div>
+      <p class="note" style="margin:4px 0 0">选“想轻一点”不用说原因，也不会被记下来。</p>
+      <div class="q">大概有多少时间？</div><div class="chips" data-k="minutes" data-one><button data-v="3">2–3 分钟</button><button data-v="5">5 分钟</button><button data-v="10">10 分钟</button><button data-v="20">20 分钟以上</button></div>
+      <button class="btn" id="saveCtx">就这样</button>
+    </div>
+  </div>
+
+  <div id="same" hidden><div class="box"><h3>今天的情况还和上次一样吗？</h3><div id="sameLine"></div>
+    <button class="btn" id="sameYes">一样</button><button class="btn ghost" id="sameNo">改一下</button></div></div>
+  <div id="main" hidden>
+    <div class="box"><h3>今天的情况</h3><div id="ctxLine"></div><a class="link note" href="#" id="editCtx">改一下</a></div>
+    <div id="recBox"></div>
+    <div id="courses"></div>
+    <div class="box"><h3>最近 7 天练到的</h3><div class="bars" id="bars"></div>
+      <p class="note" style="margin:8px 0 0">每类动作一周先做到 2–4 组，稳了再到 4–6 组。只算你确认过的。</p></div>
+    <a class="btn ghost" href="../">回运动室</a>
+  </div>
+</div>
+<script src="studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id);
+let ctx = S.getContext();
+// ---------- context form ----------
+function openForm() {
+  const c = ctx || { place: "home", space: "small", floor: false, gear: [], privacy: "alone", energy: "ok", body: "normal", minutes: 10 };
+  document.querySelectorAll(".chips").forEach((g) => {
+    const k = g.dataset.k, one = g.hasAttribute("data-one");
+    g.querySelectorAll("button").forEach((b) => {
+      const v = b.dataset.v, val = k === "floor" ? (c.floor ? "yes" : "no") : k === "minutes" ? String(c.minutes) : c[k];
+      b.classList.toggle("on", one ? val === v : (c.gear || []).includes(v));
+      b.onclick = () => { if (one) g.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.toggle("on", one ? true : !b.classList.contains("on")); };
+    });
+  });
+  $("ctxForm").hidden = false; $("main").hidden = true;
+}
+$("saveCtx").onclick = () => {
+  const pick = (k) => { const b = document.querySelector(`.chips[data-k=${k}] button.on`); return b ? b.dataset.v : null; };
+  ctx = { place: pick("place") || "home", space: pick("space") || "small", floor: pick("floor") === "yes", privacy: pick("privacy") || "alone", energy: pick("energy") || "ok", body: pick("body") || "normal",
+    minutes: +(pick("minutes") || 10), gear: [...document.querySelectorAll(".chips[data-k=gear] button.on")].map((b) => b.dataset.v), camera: false };
+  S.saveContext(ctx); ctx = S.getContext(); render();
+};
+$("editCtx").onclick = (e) => { e.preventDefault(); openForm(); };
+
+// ---------- courses ----------
+const COURSES = [
+  { id: "full", href: "full-body/", name: "全身 · 基础课", time: "5 / 10 / 20 分钟可选", what: "蹲、髋铰链、单腿、推、拉、核心，六类都练到", where: "按今天的情况自动换动作", min: 5 },
+  { id: "a", href: "../morning-delivery/", name: "训练 A · 腿和推（晨间配送）", time: "8–12 分钟", what: "深蹲或坐站、扶墙推", where: "需要一面墙；可开摄像头", min: 8, need: ["wall"] },
+  { id: "office", href: "../office-quick/", name: "微型 · 办公室急件", time: "2–3 分钟", what: "坐站、扶桌推、提踵、夹背", where: "需要椅子和桌子；不用摄像头", min: 2, need: ["chair", "desk"] },
+  { id: "lower", name: "下半身 + 核心", time: "12–15 分钟", what: "建设中", soon: true },
+  { id: "upper", name: "上半身 + 核心", time: "10–12 分钟", what: "建设中", soon: true },
+];
+function recommend() {
+  const w = S.weekSets(), total = Object.values(w).reduce((a, b) => a + b, 0);
+  const todayStrong = S.log().some((e) => e.at && new Date(e.at).toDateString() === new Date().toDateString() && (e.activity === "cottage-full" || e.activity === "morning-delivery"));
+  if (ctx.body === "gentle") return { id: "office", why: "今天想轻一点：做个两三分钟的就很好，或者直接休息，也完全可以。", soft: true };
+  if (todayStrong) return { id: "office", why: "今天已经练过一节力量课了。想再动一动的话，做个轻的就好。" };
+  if (ctx.minutes <= 3) return { id: "office", why: "时间不多，两三分钟的急件刚好。" };
+  const lacking = Object.entries(w).sort((a, b) => a[1] - b[1]).filter(([, n]) => n < 4).map(([p]) => S.PATTERNS[p].name);
+  return { id: "full", why: total === 0 ? "这周还没练过，从全身课开始最划算。" : lacking.length ? `这周「${lacking.slice(0, 3).join("、")}」练得少，全身课会照顾到。` : "这周六类都练到了，再来一节全身课巩固，或者今天休息也行。" };
+}
+function render() {
+  if (!S.contextIsToday(ctx)) {
+    if (!ctx) return openForm();
+    $("ctxForm").hidden = true; $("main").hidden = true; $("same").hidden = false; $("sameLine").textContent = S.contextLine(ctx); return;
+  }
+  $("same").hidden = true;
+  $("ctxForm").hidden = true; $("main").hidden = false;
+  $("ctxLine").textContent = S.contextLine(ctx);
+  const r = recommend(), list = COURSES.map((c) => ({ ...c, rec: c.id === r.id }));
+  $("recBox").innerHTML = `<div class="box"><h3>今天推荐</h3>${r.why}</div>`;
+  $("courses").innerHTML = list.map((c) => {
+    const missing = (c.need || []).filter((g) => !(ctx.gear || []).includes(g)).map((g) => S.GEAR[g]);
+    const inner = `<b>${c.name}</b>${c.rec ? '<span class="pill" style="display:inline">推荐</span>' : ""}<span>${c.time} · ${c.what}</span>${c.where ? `<span>${c.where}${missing.length ? `（今天身边好像没有：${missing.join("、")}）` : ""}</span>` : ""}`;
+    return c.soon ? `<div class="course soon">${inner}</div>` : `<a class="course${c.rec ? " rec" : ""}" href="${c.href}">${inner}</a>`;
+  }).join("");
+  const w = S.weekSets();
+  $("bars").innerHTML = Object.entries(w).map(([p, n]) => `<span>${S.PATTERNS[p].name}</span><div class="bar"><i style="width:${Math.min(100, n / 4 * 100)}%"></i></div><span>${n} 组</span>`).join("");
+}
+$("sameYes").onclick = () => { S.saveContext(ctx); ctx = S.getContext(); render(); };
+$("sameNo").onclick = () => { $("same").hidden = true; openForm(); };
+render();
+</script>
+</body>
+</html>
