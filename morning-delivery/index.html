@@ -183,12 +183,16 @@ function playLine(l) {
   const tok = ++vtok; cur = { tok, timer: null };
   const done = () => { if (!cur || cur.tok !== tok) return; clearTimeout(cur.timer); cur = null; clip = null; nextLine(); };
   const maxMs = 3000 + l.text.length * 400; // hard ceiling: a stuck engine can never block the queue
-  cur.timer = setTimeout(() => { if (cur && cur.tok === tok) { try { speechSynthesis.cancel(); } catch {} if (clip) try { clip.pause(); } catch {} done(); } }, maxMs);
+  cur.timer = setTimeout(() => { if (!cur || cur.tok !== tok) return;
+    cur = null; const old = clip; clip = null; // invalidate first, so a synchronous onend/onerror from cancel() is ignored
+    if (old) { old.onended = old.onerror = null; try { old.pause(); } catch {} } try { speechSynthesis.cancel(); } catch {}
+    nextLine(); }, maxMs);
   const viaTTS = () => { if (!cur || cur.tok !== tok) return; if (!("speechSynthesis" in window)) return done();
     try { const u = new SpeechSynthesisUtterance(l.text.replace(/<[^>]+>/g, "")); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 1; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch { done(); } };
   const f = l.id && voiceMap[l.id];
-  if (f) { const a = new Audio("../audio/md/" + f); clip = a; a.onended = done; a.onerror = () => { if (clip === a) { clip = null; viaTTS(); } };
-    a.play().catch(() => { if (clip === a) { clip = null; viaTTS(); } }); }
+  if (f) { const a = new Audio("../audio/md/" + f); clip = a; a.onended = done;
+    const fallback = () => { if (clip !== a) return; a.onended = a.onerror = null; clip = null; viaTTS(); };
+    a.onerror = fallback; a.play().catch(fallback); }
   else viaTTS();
 }
 function say(text, id, opt = {}) {
@@ -313,7 +317,7 @@ let steps = [], si = -1, step = null, stepT = 0, stepId = 0, sessionT = 0, runni
 let st;
 // A set record is { set, status: "counted", reps } or { set, status: "setOnly" }. 0 reps or "not done" goes to skipped.
 function resetStats() {
-  st = { startedAt: Date.now(), squat: [], push: [], squatCam: 0, squatMode: "", feelSquat: null, feelPush: null, oddFound: null,
+  st = { id: Date.now().toString(36), startedAt: Date.now(), squat: [], push: [], squatCam: 0, modes: new Set(), feelSquat: null, feelPush: null, oddFound: null,
     balance: "not offered", lost: 0, lettersShown: [], skippedSets: [], restSec: [] };
 }
 function recordSet(move, set, v) {
@@ -351,9 +355,22 @@ function pause(reason) {
   $("pauseText").textContent = reason === "hidden" ? "你离开了一下，我先停在这里。" : "停在这里了，时间不会走。";
   $("pauseScreen").hidden = false;
 }
-function resume() { paused = false; $("pauseScreen").hidden = true; lastT = performance.now(); }
+function resume() {
+  paused = false; $("pauseScreen").hidden = true; lastT = performance.now();
+  const t = step && step.type;
+  // rhythm restarts at the start of the current rep after a fresh 3-2-1; nothing already done is counted twice
+  if (t === "push" && push && !push.closed && push.phase !== "wait") { if (push.phase === "go") push.t = push.rep * 3.2; push.phase = "wait"; push.lastKey = null; }
+  if (t === "lift" && lift && !lift.closed) {
+    if (lift.mode === "voice" && lift.vphase !== "wait") { lift.beatT = lift.beat * 3; lift.vphase = "wait"; lift.lastKey = null; }
+    if (lift.mode === "cam") lift.down = false; // the half rep before the pause doesn't count
+  }
+  if ((t === "timed" || t === "balance") && step.ci >= 0) step.ci = -1; // say the current instruction again
+}
+// Stays frozen (paused) until finish. A confirm dialog already on screen is kept, and the session ends right after it.
+let endAfterModal = false;
 function stopSession() {
-  $("pauseScreen").hidden = true; paused = false;
+  $("pauseScreen").hidden = true;
+  if (!$("modal").hidden) { endAfterModal = true; return; }
   const t = step && step.type;
   const open = (t === "lift" && lift && !lift.closed) || (t === "push" && push && !push.closed);
   if (!open) return finish();
@@ -415,7 +432,7 @@ function startStep(i) {
   else if (t === "balanceAsk") startBalanceAsk();
   else if (t === "end") finish();
 }
-function nextStep() { startStep(si + 1); }
+function nextStep() { if (endAfterModal) return finish(); startStep(si + 1); }
 function skipToFeel(move) { for (let i = si + 1; i < steps.length; i++) if (steps[i].type === "feel" && steps[i].move === move) return startStep(i); finish(); }
 function talkTick() {
   const s = step;
@@ -431,15 +448,19 @@ function startLift() {
   lift = { n, cycles: 0, offset: 0, h: 0, down: false, mode: useCam ? "calib" : "voice", vphase: "wait", calibT: 0, beat: 0, beatT: 0, lostT: 0, flying: [], set: step.set };
   const what = step.set === 0 ? `第一批货：你降下来，平台降到码头接货；你站起来，平台把货送上货架。` : `第二批：把货架上的货一箱箱装上货车。`;
   bubble("克里", what, 5, null, "cue");
-  if (lift.mode === "calib") panel("站好，让我看到你的头和肩膀", "我先记一下你站直的高度", [["改用声音带节奏", () => liftVoice(0), true]]);
+  st.modes.add(useCam ? "摄像头" : "声音");
+  if (lift.mode === "calib") panel("站好，让我看到你的头和肩膀", "我先记一下你站直的高度", [["改用声音带节奏", () => switchToVoice(), true]]);
   else liftVoice(0);
 }
 // switching from camera to voice mid-set asks how many were already done, so she never repeats a whole set
 function switchToVoice() {
-  const L = lift; if (L.cycles === 0) return liftVoice(0);
-  L.mode = "ask";
-  modal(`<h2>镜头数到了 ${L.cycles} 个</h2><p class="note">只作参考。接下来怎么做？</p>`, [
-    [`跟声音做剩下的 ${Math.max(0, L.n - L.cycles)} 个`, () => liftVoice(L.cycles)], ["这组就到这", () => liftDone(), true], ["从头跟声音做", () => liftVoice(0), true]]);
+  const L = lift; st.modes.add("声音"); if (L.cycles === 0) return liftVoice(0);
+  L.mode = "ask"; let v = clamp(L.cycles, 0, L.n);
+  const goText = () => (L.n - v > 0 ? `跟声音做剩下的 ${L.n - v} 个` : "这组已经够了");
+  modal(`<h2>这组你已经做了几个？</h2><div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div><p class="note">镜头数到 ${L.cycles} 个，只作参考，按你实际做的改。</p>`,
+    [[goText(), () => liftVoice(v)], ["这组就到这", () => { L.doneSoFar = v; liftDone(); }, true]]);
+  const go = $("modalBox").querySelector(".btn"), upd = () => { $("vv").textContent = v; go.textContent = goText(); };
+  $("mm").onclick = () => { v = Math.max(0, v - 1); upd(); }; $("pp").onclick = () => { v = Math.min(L.n, v + 1); upd(); };
 }
 function liftVoice(offset) {
   const L = lift; L.mode = "voice"; L.offset = offset; L.vphase = "wait"; L.beatT = 0; L.beat = 0; L.lastKey = null; L.voiceDone = false;
@@ -472,7 +493,8 @@ function liftTick(dt, now) {
     return;
   }
   // voice: wait for earlier lines to finish, then 3 s per rep ("下" at 0 s, "起" at 2 s)
-  if (L.vphase === "wait") { if (!voiceIdle()) return; L.vphase = "go"; }
+  if (L.vphase === "wait") { if (!voiceIdle()) return; L.vphase = "count"; L.ct = 0; L.lastKey = null; }
+  if (L.vphase === "count") { const c = 3 - Math.floor(L.ct); if (c !== L.lastKey) { L.lastKey = c; say(String(c), null, { pri: "beat" }); } L.ct += dt; if (L.ct >= 3) { L.vphase = "go"; L.lastKey = null; } return; }
   const reps = L.n - L.offset;
   L.beatT += dt; const rep = Math.floor(L.beatT / 3), ph = L.beatT % 3;
   if (rep >= reps) { if (!L.voiceDone) { L.voiceDone = true; L.beat = reps; say("这组够了。"); later(800, () => liftDone()); } return; }
@@ -489,10 +511,10 @@ function itemAt(k) { return lift.set === 0 && k === lift.n - 1 ? R.odd : R.items
 const delivered = () => (lift.mode === "voice" ? lift.offset + lift.beat : lift.cycles);
 function liftDone() {
   if (!step || step.type !== "lift" || lift.closed) return; lift.closed = true;
-  const guess = lift.mode === "voice" ? lift.offset + (lift.voiceDone ? lift.n - lift.offset : lift.beat + (lift.vphase === "go" ? 1 : 0)) : lift.cycles;
+  const guess = lift.doneSoFar != null ? lift.doneSoFar : lift.mode === "voice" ? lift.offset + (lift.voiceDone ? lift.n - lift.offset : lift.beat + (lift.vphase === "go" ? 1 : 0)) : lift.cycles;
   const note = lift.cycles ? `镜头看到上身降低 ${lift.cycles} 次，只作参考。按你实际做的来。` : "按你实际做的来。";
   confirmSet(`${legName()}这组`, guess, note, (v) => {
-    st.squatMode = useCam ? "摄像头" : "声音"; recordSet("squat", lift.set, v); nextStep();
+    recordSet("squat", lift.set, v); nextStep();
   });
 }
 // v passed to cb: a positive number, "set" (done, not counted) or null (not done). 0 counts as not done.
@@ -593,13 +615,13 @@ function fmtSet(arr) { return arr.map((r) => (r.status === "counted" ? `${r.reps
 const FEEL = { easy: "很轻松", ok: "适中", hard: "太吃力" };
 function adviceFor(f) { return f === "easy" ? "这次觉得轻松，下次先保持；连续几次都轻松，再考虑小幅加量。" : f === "hard" ? "下次可以少做几个，或者换简单一点的版本。" : f === "ok" ? "强度刚好，下次保持。" : ""; }
 function finish() {
-  running = false; paused = false; stepId++; timers = []; stopCamera(); stopVoice();
+  running = false; paused = false; endAfterModal = false; stepId++; timers = []; stopCamera(); stopVoice();
   ["panel", "hud", "bubble", "modal", "pauseScreen"].forEach((i) => ($(i).hidden = true));
   const mins = Math.round((Date.now() - st.startedAt) / 60000); store.set("mdRuns", store.get("mdRuns", 0) + 1);
   const did = st.squat.length || st.push.length;
   if (st.balance === "started") st.balance = "not finished";
-  const log = { at: new Date().toISOString(), route: routeId, leg, cam: useCam, squat: st.squat, push: st.push, squatCamCycles: st.squatCam, feelSquat: st.feelSquat, feelPush: st.feelPush,
-    balance: st.balance, oddFound: st.oddFound, lost: st.lost, skipped: st.skippedSets, restSec: st.restSec, lettersShown: st.lettersShown.length, minutes: mins };
+  const log = { id: st.id, at: new Date().toISOString(), route: routeId, leg, cam: useCam, squatModes: [...st.modes], squat: st.squat, push: st.push, squatCamCycles: st.squatCam, feelSquat: st.feelSquat, feelPush: st.feelPush,
+    balance: st.balance, oddFound: st.oddFound, lost: st.lost, skipped: st.skippedSets, restSec: st.restSec, lettersShown: st.lettersShown.length, totalMinutes: mins };
   const body1 = [];
   if (st.squat.length) body1.push(`<b>${legName()}</b>：${fmtSet(st.squat)}（你确认的）${st.squatCam ? `<br><span class="note">镜头另外看到上身降低 ${st.squatCam} 次，只作参考</span>` : ""}<br>练到：大腿前侧、臀部。${st.feelSquat ? "感觉" + FEEL[st.feelSquat] + "。" : ""}`);
   if (st.push.length) body1.push(`<b>扶墙推</b>：${fmtSet(st.push)}（你确认的）<br>练到：胸、肩膀前侧、手臂后侧。${st.feelPush ? "感觉" + FEEL[st.feelPush] + "。" : ""}`);
@@ -608,7 +630,7 @@ function finish() {
   const advice = [st.squat.length && adviceFor(st.feelSquat) && legName() + "：" + adviceFor(st.feelSquat), st.push.length && adviceFor(st.feelPush) && "扶墙推：" + adviceFor(st.feelPush)].filter(Boolean);
   const e = $("endScreen"); e.hidden = false;
   e.innerHTML = `<h2>${did ? "今天的活干完了" : "今天先到这里"}</h2>
-  <div class="sum"><h3>今日身体收获</h3>${body1.join("<br>")}<br>用时约 ${mins} 分钟。
+  <div class="sum"><h3>今日身体收获</h3>${body1.join("<br>")}<br>本次总用时约 ${mins} 分钟（含教学和休息）。
     ${advice.length ? `<br><span class="note">${advice.join("<br>")}</span>` : ""}</div>
   <div class="sum"><h3>今日小岛变化</h3>
     ${st.push.length >= 2 ? R.endWorld : st.push.length === 1 ? `货车挪出了码头，居民接力把货送到了${R.dest}。` : st.squat.length ? `货装好了，居民说货车明天再推也不迟。` : `码头今天休息，货还在原地等你。`}<br>
@@ -626,8 +648,8 @@ function finish() {
   e.querySelectorAll(".seg[data-q]").forEach((sg) => sg.querySelectorAll("button").forEach((b) => (b.onclick = () => { sg.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); ans[sg.dataset.q] = b.textContent; })));
   const full = () => ({ ...log, answers: ans, comment: $("comment").value.trim() });
   const BAL = { done: "两边都做了", partial: "做了一部分", skipped: "跳过", "not offered": "没到这一步", "not finished": "开始了，没做完" };
-  $("saveBtn").onclick = () => { const all = store.get("morningDeliveryLog", []); all.push(full()); store.set("morningDeliveryLog", all); $("endMsg").textContent = "存好了（只在这台手机上）。"; };
-  $("copyBtn").onclick = async () => { const f = full(); const txt = `【晨间配送·训练A 反馈】\n路线：${R.who}的${routeId === "carrot" ? "胡萝卜" : "茶具"}｜${legName()}｜${useCam ? "摄像头" : "声音"}\n${legName()}：${fmtSet(st.squat) || "没做"}（镜头上身降低 ${st.squatCam} 次）感觉 ${FEEL[st.feelSquat] || "-"}\n扶墙推：${fmtSet(st.push) || "没做"} 感觉 ${FEEL[st.feelPush] || "-"}\n单腿站：${BAL[st.balance]}｜没做的组：${st.skippedSets.join("、") || "无"}｜休息（秒）：${st.restSec.join("、") || "-"}｜追踪中断 ${st.lost} 次｜约 ${mins} 分钟\n运动感：${ans.effort || "-"}｜想再做：${ans.again || "-"}｜长度：${ans.length || "-"}｜平台好玩：${ans.lift || "-"}\n意见：${f.comment || "-"}`;
+  $("saveBtn").onclick = () => { const all = store.get("morningDeliveryLog", []).filter((x) => x.id !== log.id); all.push(full()); store.set("morningDeliveryLog", all); $("endMsg").textContent = "存好了（只在这台手机上）。再点一次会覆盖这次的，不会重复。"; };
+  $("copyBtn").onclick = async () => { const f = full(); const txt = `【晨间配送·训练A 反馈】\n路线：${R.who}的${routeId === "carrot" ? "胡萝卜" : "茶具"}｜${legName()}｜${useCam ? "摄像头" : "声音"}\n${legName()}：${fmtSet(st.squat) || "没做"}（镜头上身降低 ${st.squatCam} 次）感觉 ${FEEL[st.feelSquat] || "-"}\n扶墙推：${fmtSet(st.push) || "没做"} 感觉 ${FEEL[st.feelPush] || "-"}\n单腿站：${BAL[st.balance]}｜没做的组：${st.skippedSets.join("、") || "无"}｜休息（秒）：${st.restSec.join("、") || "-"}｜追踪中断 ${st.lost} 次｜总用时约 ${mins} 分钟｜深蹲方式：${[...st.modes].join("+") || "-"}\n运动感：${ans.effort || "-"}｜想再做：${ans.again || "-"}｜长度：${ans.length || "-"}｜平台好玩：${ans.lift || "-"}\n意见：${f.comment || "-"}`;
     try { await navigator.clipboard.writeText(txt); $("endMsg").textContent = "复制好了，去贴吧。"; } catch { $("comment").value = txt; $("endMsg").textContent = "没能自动复制，已经放进上面的框里了，长按全选复制。"; } };
   $("againBtn").onclick = () => { e.hidden = true; $("startScreen").hidden = false; };
   window.__md && (window.__md.log = log);
