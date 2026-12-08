@@ -72,7 +72,7 @@
 
 <div class="hud" id="hud" hidden>
   <div class="tag" id="tag"></div>
-  <div><button class="iconbtn" id="muteBtn" title="声音">🔊</button><button class="iconbtn" id="stopBtn" title="今天到这里">⏹</button></div>
+  <div><button class="iconbtn" id="muteBtn" title="声音">🔊</button><button class="iconbtn" id="stopBtn" title="暂停">⏸</button></div>
 </div>
 <div class="bubble" id="bubble" hidden></div>
 <div class="panel" id="panel" hidden>
@@ -102,12 +102,17 @@
   <div class="seg" id="legSeg"><button class="on" data-v="squat">深蹲</button><button data-v="sit">坐站（有椅子）</button></div>
   <div class="label">平台怎么动</div>
   <div class="seg" id="camSeg"><button class="on" data-v="cam">用摄像头，平台跟着我</button><button data-v="voice">不开摄像头，跟声音做</button></div>
-  <p class="note" style="margin-top:12px">摄像头只在搬货那段用：手机竖着放，拍到头和肩膀就行。扶墙推不用看手机，跟着声音做。</p>
+  <p class="note" style="margin-top:12px">开了摄像头，整节课都会开着：热身举手点灯、搬货、休息时还东西会用到。手机竖着放，拍到头和肩膀就行。扶墙推和放松不用看手机。识别只在手机里进行，不保存、不上传画面。</p>
   <div class="row"><button class="btn" id="startBtn">开工</button></div>
   <div class="msg" id="startMsg"></div>
 </div>
 
 <div class="screen" id="loadScreen" hidden style="justify-content:center"><p class="sub" id="loadText">正在叫醒摄像头…</p></div>
+<div class="screen" id="pauseScreen" hidden style="justify-content:center;z-index:7">
+  <h2>暂停中</h2><p class="sub" id="pauseText">停在这里了，时间不会走。</p>
+  <div class="row"><button class="btn" id="resumeBtn">继续</button></div>
+  <div class="row"><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+</div>
 <div class="screen" id="endScreen" hidden></div>
 
 <script type="module">
@@ -162,28 +167,39 @@ const sfx = { good() { tone(784, .15, "triangle"); tone(1175, .22, "triangle", .
 let zhVoice = null;
 function loadVoices() { try { const vs = speechSynthesis.getVoices(); zhVoice = vs.find((v) => /zh[-_]CN/i.test(v.lang)) || vs.find((v) => /^zh/i.test(v.lang)) || null; } catch {} }
 try { speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); } catch {}
-// Voice: the training timer is the clock; voice only reacts to it. say(text, id) plays a pre-recorded clip
-// (../audio/md/<file> listed in voice.json) when one exists for that id, otherwise device TTS.
-// Every new line cancels the previous one, and stopVoice() runs on every step change, pause and finish.
+// ---------- voice ----------
+// The training clock decides when things happen; voice only reacts to it.
+// say(text, id, { pri }) plays a recorded clip when voice.json lists one for that id, otherwise device TTS.
+// Priorities: "safety" cancels everything; "beat" cancels everything and is only issued once the queue is idle;
+// "cue" (default) waits its turn; "story" waits too but is dropped if it can't start within 4 s.
+// Each line gets its own token: only the line that is currently playing can finish itself, and its watchdog is cleared.
 let voiceMap = {}, clip = null;
 fetch("voice.json").then((r) => (r.ok ? r.json() : {})).then((m) => (voiceMap = m || {})).catch(() => {});
-// Lines queue behind each other so a new prompt never cuts the one being spoken.
-// Only rhythm beats use { cut: true }, and rhythm never starts until the queue is empty (see voiceIdle()).
-let vq = [], speaking = false, vgen = 0;
-function stopVoice() { vgen++; vq = []; speaking = false; if (clip) { try { clip.pause(); } catch {} clip = null; } try { speechSynthesis.cancel(); } catch {} }
-const voiceIdle = () => !speaking && !vq.length;
-function playLine(text, id) {
-  const g = vgen; speaking = true; const done = () => { if (g !== vgen) return; speaking = false; clip = null; const n = vq.shift(); if (n) playLine(n[0], n[1]); };
-  const f = id && voiceMap[id];
-  const viaTTS = () => { if (!("speechSynthesis" in window)) return done(); try { const u = new SpeechSynthesisUtterance(text.replace(/<[^>]+>/g, "")); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 1;
-    u.onend = done; u.onerror = done; speechSynthesis.speak(u); setTimeout(() => { if (g === vgen && speaking && !speechSynthesis.speaking) done(); }, 800 + text.length * 450); } catch { done(); } };
-  if (f) { const a = new Audio("../audio/md/" + f); clip = a; a.onended = done; a.play().catch(() => { if (clip === a) viaTTS(); }); }
+let vq = [], cur = null, vtok = 0;
+function stopVoice() { vq = []; if (cur) { clearTimeout(cur.timer); cur = null; } if (clip) { try { clip.pause(); } catch {} clip = null; } try { speechSynthesis.cancel(); } catch {} }
+const voiceIdle = () => !cur && !vq.length;
+function nextLine() { while (vq.length) { const l = vq.shift(); if (l.pri === "story" && performance.now() > l.exp) continue; return playLine(l); } }
+function playLine(l) {
+  const tok = ++vtok; cur = { tok, timer: null };
+  const done = () => { if (!cur || cur.tok !== tok) return; clearTimeout(cur.timer); cur = null; clip = null; nextLine(); };
+  const maxMs = 3000 + l.text.length * 400; // hard ceiling: a stuck engine can never block the queue
+  cur.timer = setTimeout(() => { if (!cur || cur.tok !== tok) return;
+    cur = null; const old = clip; clip = null; // invalidate first, so a synchronous onend/onerror from cancel() is ignored
+    if (old) { old.onended = old.onerror = null; try { old.pause(); } catch {} } try { speechSynthesis.cancel(); } catch {}
+    nextLine(); }, maxMs);
+  const viaTTS = () => { if (!cur || cur.tok !== tok) return; if (!("speechSynthesis" in window)) return done();
+    try { const u = new SpeechSynthesisUtterance(l.text.replace(/<[^>]+>/g, "")); u.lang = "zh-CN"; if (zhVoice) u.voice = zhVoice; u.rate = 1; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch { done(); } };
+  const f = l.id && voiceMap[l.id];
+  if (f) { const a = new Audio("../audio/md/" + f); clip = a; a.onended = done;
+    const fallback = () => { if (clip !== a) return; a.onended = a.onerror = null; clip = null; viaTTS(); };
+    a.onerror = fallback; a.play().catch(fallback); }
   else viaTTS();
 }
 function say(text, id, opt = {}) {
   if (muted || !text) return;
-  if (opt.cut) { stopVoice(); return playLine(text, id); }
-  if (speaking) vq.push([text, id]); else playLine(text, id);
+  const pri = opt.pri || "cue", l = { text, id, pri, exp: performance.now() + 4000 };
+  if (pri === "safety" || pri === "beat") { stopVoice(); return playLine(l); }
+  if (cur || vq.length) vq.push(l); else playLine(l);
 }
 
 // ---------- camera + pose ----------
@@ -297,15 +313,29 @@ function teach(id, then) {
 
 // ---------- session state ----------
 let routeId = "carrot", leg = "squat", useCam = true, R = ROUTES.carrot;
-let steps = [], si = -1, step = null, stepT = 0, runId = 0, stepId = 0, sessionT = 0, running = false;
+let steps = [], si = -1, step = null, stepT = 0, stepId = 0, sessionT = 0, running = false, paused = false;
 let st;
+// A set record is { set, status: "counted", reps } or { set, status: "setOnly" }. 0 reps or "not done" goes to skipped.
 function resetStats() {
-  st = { startedAt: Date.now(), squat: [], push: [], squatCam: 0, squatMode: "", feelSquat: null, feelPush: null, oddFound: null, balance: "skipped", lost: 0, letters: [], skippedSets: [] };
+  st = { id: Date.now().toString(36), startedAt: Date.now(), squat: [], push: [], squatCam: 0, modes: new Set(), feelSquat: null, feelPush: null, oddFound: null,
+    balance: "not offered", lost: 0, lettersShown: [], skippedSets: [], restSec: [] };
+}
+function recordSet(move, set, v) {
+  const name = move === "squat" ? legName() : "扶墙推";
+  if (v === "set") st[move].push({ set, status: "setOnly" });
+  else if (typeof v === "number" && v > 0) st[move].push({ set, status: "counted", reps: v });
+  else st.skippedSets.push(`${name}第${set + 1}组`);
 }
 const legName = () => (leg === "sit" ? "坐站" : "深蹲");
-const later = (ms, fn) => { const id = stepId; setTimeout(() => { if (id === stepId && running) fn(); }, ms); };
+// Game-time timers: they only count down while the session is running and not paused, and die with their step.
+let timers = [];
+const later = (ms, fn) => { timers.push({ left: ms / 1000, id: stepId, fn }); };
+function tickTimers(dt) {
+  const due = []; timers = timers.filter((t) => { if (t.id !== stepId) return false; t.left -= dt; if (t.left <= 0) { due.push(t); return false; } return true; });
+  due.forEach((t) => { if (t.id === stepId && running) t.fn(); });
+}
 let bubbleT = 0;
-function bubble(who, text, dur = 4.5, id) { const b = $("bubble"); b.innerHTML = `<b>${who}</b>${text}`; b.hidden = false; b.style.opacity = 1; bubbleT = dur; say(text, id); }
+function bubble(who, text, dur = 4.5, id, pri = "story") { const b = $("bubble"); b.innerHTML = `<b>${who}</b>${text}`; b.hidden = false; b.style.opacity = 1; bubbleT = dur; say(text, id, { pri }); }
 function panel(cue, hint = "", actions = [], showBar = false) {
   $("panel").hidden = false; $("cue").innerHTML = cue; $("hint").innerHTML = hint; $("barWrap").hidden = !showBar;
   const a = $("actions"); a.innerHTML = "";
@@ -318,18 +348,52 @@ function modal(html, buttons) {
   $("modalBox").appendChild(row); $("modal").hidden = false;
 }
 
+// ---------- pause / stop ----------
+// Pausing freezes the step clock, timers, rhythm and tracking-driven counting. Resuming continues the same step.
+function pause(reason) {
+  if (!running || paused) return; paused = true; stopVoice();
+  $("pauseText").textContent = reason === "hidden" ? "你离开了一下，我先停在这里。" : "停在这里了，时间不会走。";
+  $("pauseScreen").hidden = false;
+}
+function resume() {
+  paused = false; $("pauseScreen").hidden = true; lastT = performance.now();
+  const t = step && step.type;
+  // rhythm restarts at the start of the current rep after a fresh 3-2-1; nothing already done is counted twice
+  if (t === "push" && push && !push.closed && push.phase !== "wait") { if (push.phase === "go") push.t = push.rep * 3.2; push.phase = "wait"; push.lastKey = null; }
+  if (t === "lift" && lift && !lift.closed) {
+    if (lift.mode === "voice" && lift.vphase !== "wait") { lift.beatT = lift.beat * 3; lift.vphase = "wait"; lift.lastKey = null; }
+    if (lift.mode === "cam") lift.down = false; // the half rep before the pause doesn't count
+  }
+  if ((t === "timed" || t === "balance") && step.ci >= 0) step.ci = -1; // say the current instruction again
+}
+// Stays frozen (paused) until finish. A confirm dialog already on screen is kept, and the session ends right after it.
+let endAfterModal = false;
+function stopSession() {
+  $("pauseScreen").hidden = true;
+  if (!$("modal").hidden) { endAfterModal = true; return; }
+  const t = step && step.type;
+  const open = (t === "lift" && lift && !lift.closed) || (t === "push" && push && !push.closed);
+  if (!open) return finish();
+  const move = t === "lift" ? "squat" : "push", set = t === "lift" ? lift.set : push.set;
+  if (t === "lift") lift.closed = true; else push.closed = true;
+  $("panel").hidden = true;
+  confirmSet(`正在做的${move === "squat" ? legName() : "扶墙推"}这组`, 0, "做了就记；没做或不确定，选最下面那个按钮。", (v) => { recordSet(move, set, v); finish(); }, "这组不记");
+}
+
 // ---------- plan ----------
 let target = { squat: [8, 8], push: [8, 8] };
 function buildSteps() {
-  const L = legName();
+  const L = legName(), legEx = leg === "sit" ? "sit" : "squat";
   return [
     { type: "talk", tag: "开场", lines: store.get("mdRuns", 0) > 0 ? [["Nova", "今天还是腿和推，两种动作各两组。准备好就出发。", "open_short"]]
       : [["Nova", "今天练大腿、臀部、胸和手臂后侧。两种动作，各计划两组。准备好就出发。", "open_nova"], ["克里", `我负责检查货物。顺便问一句，${R.odd === "🫖" ? "茶壶" : "胡萝卜"}算货物吗？`, `open_keri_${routeId}`], [R.oddOwner, "不算。请把它还给我。", `open_owner_${routeId}`]] },
-    { type: "timed", tag: "热身 · 唤醒码头", dur: 115, lamps: true, cues: [
+    // first time only: show the two moves before the warm-up previews them
+    { type: "preteach", tag: "先看看动作", ex: [legEx, "wallpush"] },
+    { type: "timed", tag: "热身 · 唤醒码头", dur: 120, lamps: true, cues: [
       [0, "原地踏步，手臂自然摆", "码头的灯一盏盏亮起来"], [28, "肩膀往后绕圈", "慢慢绕，不用大"],
       [45, "双手慢慢举高，再放下", "举起来能点亮码头的灯（点不亮也没关系）"], [68, `半程慢${leg === "sit" ? "坐站，屁股碰一下椅子就起" : "蹲，蹲一半就起"}，做 6 个`, "很轻松，是在预演"],
-      [92, "走到墙边，轻轻推墙 5 下", "很轻，只是熟悉一下"] ] },
-    { type: "teach", tag: L, ex: leg === "sit" ? "sit" : "squat" },
+      [90, "慢慢走到墙边", "不急，走过去就好"], [98, "轻轻推墙 5 下", "很轻，只是熟悉一下"] ] },
+    { type: "teach", tag: L, ex: legEx },
     { type: "lift", tag: `${L} · 第 1 组`, move: "squat", set: 0 },
     { type: "rest", tag: "休息", dur: 30, next: "squat", set: 1 },
     { type: "lift", tag: `${L} · 第 2 组`, move: "squat", set: 1 },
@@ -341,119 +405,145 @@ function buildSteps() {
     { type: "feel", move: "push" },
     { type: "balanceAsk", tag: "可选 · 单腿站" },
     { type: "timed", tag: "放松 · 码头收工", dur: 85, cues: [
-      [0, "站着，双手抱胸，慢慢左右转身", "转到舒服的地方就停", "twist", "活动上背。坐久了上背容易僵，刚推完墙，也让胸口和肩膀松一松。"],
-      [25, "一脚在前一脚在后，后腿那侧的髋往前送", "感觉大腿前面被轻轻拉开，不用压深", "hipflex", "坐久了，连着大腿和髋的那块肌肉会变紧；刚蹲完，拉开它，腰会舒服一点。"],
+      [0, "站着，双手抱胸，慢慢左右转身", "转到舒服的地方就停", "twist", "轻轻转动上背，活动胸椎，让久坐后或训练后的上背有机会舒展。动作不求大。"],
+      [25, "一脚在前一脚在后，后腿那侧的髋往前送", "不需要拉到疼，也不用强行压腰", "hipflex", "舒适地伸展髋部前侧。久坐后可以做一点这样的活动。"],
       [47, "换另一条腿在后", "同样轻轻往前送", "hipflex", ""],
-      [67, "慢慢吸气，再更慢地呼气", "呼气比吸气长一点", "breath", "呼气拉长，心跳会慢慢降下来，身体从干活切回休息。"] ] },
+      [67, "让呼吸慢下来", "自然、舒服地呼气就好", "breath", "给自己一点从运动过渡到休息的时间。"] ] },
     { type: "end" },
   ];
 }
 
 // ---------- step engine ----------
 function startStep(i) {
-  si = i; step = steps[i]; stepT = 0; stepId++; $("modal").hidden = true; stopVoice();
+  si = i; step = steps[i]; stepT = 0; stepId++; timers = []; $("modal").hidden = true; stopVoice();
   if (!step) return finish();
   $("tag").textContent = step.tag || "";
   const t = step.type;
-  if (t === "talk") {
-    panel("", "", [["开始", () => nextStep()]]); $("cue").textContent = "";
-    step.lines.forEach(([who, text, id], k) => later(k * 3800, () => bubble(who, text, 3.8, id)));
-    later(step.lines.length * 3800 + 300, () => panel("准备好了就开始热身", "约 2 分钟，很轻松", [["开始热身", () => nextStep()]]));
-  } else if (t === "timed") {
-    step.ci = -1; step.lit = 0; step.armUp = false;
-    panel("", "", [["这段跳过", () => nextStep(), true]], true);
-  } else if (t === "lift") startLift();
+  if (t === "talk") { step.k = 0; step.nextAt = .3; panel("", "", [["跳过，直接开始", () => nextStep(), true]]); }
+  else if (t === "preteach") { $("panel").hidden = true; const todo = step.ex.filter((e) => !seenCards()[e]); if (!todo.length) return nextStep();
+    const go = (k) => (k >= todo.length ? nextStep() : teach(todo[k], () => go(k + 1), true)); go(0); }
+  else if (t === "timed" || t === "balance") { step.ci = -1; step.lit = 0; step.armUp = false; panel("", "", [["这段跳过", () => { if (t === "balance") st.balance = "skipped"; nextStep(); }, true]], true); }
+  else if (t === "lift") startLift();
   else if (t === "rest") startRest();
   else if (t === "feel") startFeel();
   else if (t === "pushIntro") startPushIntro();
   else if (t === "teach") { $("panel").hidden = true; teach(step.ex, () => nextStep()); }
   else if (t === "push") startPush();
   else if (t === "balanceAsk") startBalanceAsk();
-  else if (t === "balance") { step.ci = -1; panel("", "", [["这段跳过", () => nextStep(), true]], true); }
   else if (t === "end") finish();
 }
-function nextStep() { startStep(si + 1); }
+function nextStep() { if (endAfterModal) return finish(); startStep(si + 1); }
 function skipToFeel(move) { for (let i = si + 1; i < steps.length; i++) if (steps[i].type === "feel" && steps[i].move === move) return startStep(i); finish(); }
+function talkTick() {
+  const s = step;
+  if (s.k < s.lines.length) { if (voiceIdle() && stepT >= s.nextAt) { const [who, text, id] = s.lines[s.k++]; bubble(who, text, 4, id, "cue"); s.nextAt = stepT + 1.2; } }
+  else if (!s.ready && voiceIdle() && stepT >= s.nextAt) { s.ready = true; panel("准备好了就开始热身", "约 2 分钟，很轻松", [["开始热身", () => nextStep()]]); }
+}
 
 // ---- lift (squat / sit-to-stand) ----
 let lift = null;
 function startLift() {
   const n = target.squat[step.set];
-  lift = { n, cycles: 0, h: 0, down: false, mode: useCam ? "calib" : "voice", calibT: 0, pk: [], beat: 0, beatT: 0, lostT: 0, flying: [], set: step.set };
+  base = null;
+  lift = { n, cycles: 0, offset: 0, h: 0, down: false, mode: useCam ? "calib" : "voice", vphase: "wait", calibT: 0, beat: 0, beatT: 0, lostT: 0, flying: [], set: step.set };
   const what = step.set === 0 ? `第一批货：你降下来，平台降到码头接货；你站起来，平台把货送上货架。` : `第二批：把货架上的货一箱箱装上货车。`;
-  bubble("克里", what, 5);
-  if (lift.mode === "calib") panel("站好，让我看到你的头和肩膀", "我先记一下你站直的高度", [["改用声音带节奏", () => liftVoice(), true]]);
-  else liftVoice();
+  bubble("克里", what, 5, null, "cue");
+  st.modes.add(useCam ? "摄像头" : "声音");
+  if (lift.mode === "calib") panel("站好，让我看到你的头和肩膀", "我先记一下你站直的高度", [["改用声音带节奏", () => switchToVoice(), true]]);
+  else liftVoice(0);
 }
-function liftVoice() {
-  lift.mode = "voice"; lift.beatT = 0; lift.beat = 0;
-  panel(`跟着声音${legName()}`, `下 2 秒，起 1 秒。计划 ${lift.n} 个，做到还能再做两三个就停。`, [["这组做完了", () => liftDone()]], true);
+// switching from camera to voice mid-set asks how many were already done, so she never repeats a whole set
+function switchToVoice() {
+  const L = lift; st.modes.add("声音"); if (L.mode !== "cam") return liftVoice(0); // before calibration nothing was done yet
+  L.mode = "ask"; let v = clamp(L.cycles, 0, L.n);
+  const goText = () => (L.n - v > 0 ? `跟声音做剩下的 ${L.n - v} 个` : "这组已经够了");
+  modal(`<h2>这组你已经做了几个？</h2><div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div><p class="note">镜头数到 ${L.cycles} 个，只作参考，按你实际做的改。</p>`,
+    [[goText(), () => liftVoice(v)], ["这组就到这", () => { L.doneSoFar = v; liftDone(); }, true]]);
+  const go = $("modalBox").querySelector(".btn"), upd = () => { $("vv").textContent = v; go.textContent = goText(); };
+  $("mm").onclick = () => { v = Math.max(0, v - 1); upd(); }; $("pp").onclick = () => { v = Math.min(L.n, v + 1); upd(); };
+}
+function liftVoice(offset) {
+  const L = lift; L.mode = "voice"; L.offset = offset; L.vphase = "wait"; L.beatT = 0; L.beat = 0; L.lastKey = null; L.voiceDone = false;
+  if (offset >= L.n) return liftDone();
+  panel(`跟着声音${legName()}`, `下 2 秒，起 1 秒。还有 ${L.n - offset} 个，做到还能再做两三个就停。`, [["这组做完了", () => liftDone()]], true);
 }
 function liftTick(dt, now) {
-  const L = lift;
+  const L = lift; if (L.closed) return;
   L.flying.forEach((f) => (f.t += dt)); L.flying = L.flying.filter((f) => f.t < 1);
+  if (L.mode === "ask") return;
   if (L.mode === "calib") {
-    if (seen(now) && body.ls && body.rs) { L.calibT += dt; if (L.calibT > 1.1) { calibrate(); L.mode = "cam"; say(`好，开始。计划 ${L.n} 个。`);
-      panel(`${legName()}，平台跟着你走`, `舒服地降下来再站起来，一个来回运一箱货。不用蹲很深。`, [["这组做完了", () => liftDone()], ["改用声音带节奏", () => liftVoice(), true]], true); } }
-    else L.calibT = Math.max(0, L.calibT - dt * 2);
+    const fresh = seen(now) && body.ls && body.rs && now - body.shSeen < 200;
+    if (fresh) { L.calibT += dt; if (L.calibT > 1.1) { calibrate(); L.mode = "cam"; say(`好，开始。计划 ${L.n} 个。`);
+      panel(`${legName()}，平台跟着你走`, `舒服地降下来再站起来，一个来回运一箱货。不用蹲很深。`, [["这组做完了", () => liftDone()], ["改用声音带节奏", () => switchToVoice(), true]], true); } }
+    else L.calibT = 0;
     return;
   }
   if (L.mode === "cam") {
-    if (!seen(now)) { L.lostT += dt; if (L.lostT > 2 && !L.lostShown) { L.lostShown = true; st.lost++; $("hint").innerHTML = "暂时看不到你。照常做就行，做完点「这组做完了」自己报数。"; } return; }
+    if (L.frozen) return;
+    if (!seen(now)) { L.lostT += dt; if (L.lostT > 1.5) L.down = false; // drop a half-done rep instead of completing it on return
+      if (L.lostT > 2 && !L.lostShown) { L.lostShown = true; st.lost++; $("hint").innerHTML = "暂时看不到你。照常做就行，做完点「这组做完了」自己报数。"; } return; }
     if (L.lostShown) { L.lostShown = false; $("hint").innerHTML = "又看到你啦。"; }
     L.lostT = 0;
     const d = bodyDrop(); L.h = lerp(L.h, clamp((d - .03) / .25, 0, 1), .35);
     if (!L.down && d > .15) { L.down = true; tone(440, .1, "sine", .06); }
-    else if (L.down && d < .07) { L.down = false; L.cycles++; st.squatCam++; sfx.good(); L.flying.push({ t: 0, e: pickItem(L) });
-      if (L.cycles <= L.n) say(String(L.cycles), null, { cut: true });
-      if (L.cycles === L.n) later(900, () => { say("这组够了。"); liftDone(); }); }
+    else if (L.down && d < .07) { L.down = false; L.flying.push({ t: 0, e: itemAt(L.cycles) }); L.cycles++; st.squatCam++; sfx.good();
+      say(String(L.cycles), null, { pri: "beat" });
+      if (L.cycles >= L.n) { L.frozen = true; later(900, () => { say("这组够了。"); liftDone(); }); } }
     $("bar").style.width = `${clamp(L.cycles / L.n, 0, 1) * 100}%`;
     return;
   }
-  // voice tempo: 3s per rep — "下" at 0, "起" at 2s. Waits for any story line to finish first.
-  if (L.beatT === 0 && !voiceIdle()) return;
+  // voice: wait for earlier lines to finish, then 3 s per rep ("下" at 0 s, "起" at 2 s)
+  if (L.vphase === "wait") { if (!voiceIdle()) return; L.vphase = "count"; L.ct = 0; L.lastKey = null; }
+  if (L.vphase === "count") { const c = 3 - Math.floor(L.ct); if (c !== L.lastKey) { L.lastKey = c; say(String(c), null, { pri: "beat" }); } L.ct += dt; if (L.ct >= 3) { L.vphase = "go"; L.lastKey = null; } return; }
+  const reps = L.n - L.offset;
   L.beatT += dt; const rep = Math.floor(L.beatT / 3), ph = L.beatT % 3;
-  if (rep >= L.n) { if (!L.voiceDone) { L.voiceDone = true; say("这组够了。"); later(800, () => liftDone()); } return; }
+  if (rep >= reps) { if (!L.voiceDone) { L.voiceDone = true; L.beat = reps; say("这组够了。"); later(800, () => liftDone()); } return; }
   L.beat = rep;
-  const key = rep * 2 + (ph >= 2 ? 1 : 0);
-  if (key !== L.lastKey) { L.lastKey = key; if (ph < 2) say(rep === 0 ? "慢慢下" : `${rep + 1}，下`, rep === 0 ? "sq_down" : null, { cut: true }); else { say("起", "sq_up", { cut: true }); L.flying.push({ t: 0, e: pickItem(L) }); } }
+  const key = rep * 2 + (ph >= 2 ? 1 : 0), k = L.offset + rep;
+  if (key !== L.lastKey) { L.lastKey = key;
+    if (ph < 2) say(k === 0 ? "慢慢下" : `${k + 1}，下`, k === 0 ? "sq_down" : null, { pri: "beat" });
+    else { say("起", "sq_up", { pri: "beat" }); L.flying.push({ t: 0, e: itemAt(k) }); } }
   L.h = ph < 2 ? clamp(ph / 2, 0, 1) : clamp(1 - (ph - 2), 0, 1);
-  $("bar").style.width = `${clamp(L.beatT / (L.n * 3), 0, 1) * 100}%`;
+  $("bar").style.width = `${clamp((L.offset + L.beatT / 3) / L.n, 0, 1) * 100}%`;
 }
-function pickItem(L) { const k = L.cycles + (L.mode === "voice" ? L.beat : 0); return L.set === 0 && k === L.n - 1 ? R.odd : R.items[k % R.items.length]; }
+// k = 0-based index of the box being delivered; the odd item is always the last box of the first set
+function itemAt(k) { return lift.set === 0 && k === lift.n - 1 ? R.odd : R.items[k % R.items.length]; }
+const delivered = () => (lift.mode === "voice" ? lift.offset + lift.beat : lift.cycles);
 function liftDone() {
-  if (step.type !== "lift" || lift.closed) return; lift.closed = true;
-  const guess = lift.mode === "cam" ? lift.cycles : (lift.voiceDone ? lift.n : lift.beat + 1);
-  confirmSet(`${legName()}这组`, guess, lift.mode === "cam" ? `镜头看到上身降低 ${lift.cycles} 次，只作参考。按你实际做的来。` : "按你实际做的来。", (reps) => {
-    st.squatMode = lift.mode === "cam" ? "摄像头" : "声音";
-    if (reps !== null) st.squat.push(reps); else st.skippedSets.push(`${legName()}第${lift.set + 1}组`);
-    nextStep();
+  if (!step || step.type !== "lift" || lift.closed) return; lift.closed = true;
+  const guess = lift.doneSoFar != null ? lift.doneSoFar : lift.mode === "voice" ? lift.offset + (lift.voiceDone ? lift.n - lift.offset : lift.beat + (lift.vphase === "go" ? 1 : 0)) : lift.cycles;
+  const note = lift.cycles ? `镜头看到上身降低 ${lift.cycles} 次，只作参考。按你实际做的来。` : "按你实际做的来。";
+  confirmSet(`${legName()}这组`, guess, note, (v) => {
+    recordSet("squat", lift.set, v); nextStep();
   });
 }
-function confirmSet(title, guess, note, cb) {
+// v passed to cb: a positive number, "set" (done, not counted) or null (not done). 0 counts as not done.
+function confirmSet(title, guess, note, cb, noLabel = "这组没做") {
   let v = clamp(guess || 0, 0, 30);
-  const draw = () => `<h2>${title}实际做了几个？</h2><div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div><p class="note">${note}</p>`;
-  modal(draw(), [[`我完成了 ${v} 次`, () => cb(v)], ["没数，只记完成了一组", () => cb(-1), true], ["这组没做", () => cb(null), true]]);
-  const ok = $("modalBox").querySelector(".btn"), upd = () => { $("vv").textContent = v; ok.textContent = `我完成了 ${v} 次`; };
+  const okText = () => (v > 0 ? `我完成了 ${v} 次` : "我做了 0 次（不记）");
+  modal(`<h2>${title}实际做了几个？</h2><div class="stepper"><button id="mm">−</button><b id="vv">${v}</b><button id="pp">＋</button></div><p class="note">${note}</p>`,
+    [[okText(), () => cb(v > 0 ? v : null)], ["做了，但没数", () => cb("set"), true], [noLabel, () => cb(null), true]]);
+  const ok = $("modalBox").querySelector(".btn"), upd = () => { $("vv").textContent = v; ok.textContent = okText(); };
   $("mm").onclick = () => { v = Math.max(0, v - 1); upd(); }; $("pp").onclick = () => { v = Math.min(30, v + 1); upd(); };
 }
 
 // ---- rest ----
 function startRest() {
-  const isSquat = step.next === "squat";
-  step.left = step.dur; step.ready = false; step.odd = null;
-  const [txt, from] = nextLetter(); st.letters.push(from);
-  const reduce = () => { const k = isSquat ? "squat" : "push"; target[k][1] = Math.max(4, target[k][1] - 3); $("hint").innerHTML = `好，下一组改成 ${target[k][1]} 个。`; };
-  const skip = () => { st.skippedSets.push(`${isSquat ? legName() : "扶墙推"}第2组（主动收工）`); skipToFeel(isSquat ? "squat" : "push"); };
-  panel(`休息 <b id="restN">${step.dur}</b> 秒`, `喝口水，读封信。<div class="letter">${txt}<small>—— ${from}</small></div>`,
-    [["歇好了，开始下一组", () => nextStep()], ["下一组少做点", reduce, true], [`${isSquat ? legName() : "扶墙推"}今天就到这`, skip, true]], true);
+  const isSquat = step.next === "squat", move = isSquat ? "squat" : "push";
+  step.left = step.dur; step.ready = false; step.odd = null; step.t0 = sessionT;
+  const [txt, from] = nextLetter(); st.lettersShown.push(from);
+  const endRest = (fn) => { st.restSec.push(Math.round(sessionT - step.t0)); fn(); };
+  const reduce = () => { target[move][1] = Math.max(4, target[move][1] - 3); $("hint").querySelector(".adj").textContent = `好，下一组改成 ${target[move][1]} 个。`; };
+  const skip = () => endRest(() => { st.skippedSets.push(`${isSquat ? legName() : "扶墙推"}第2组（主动收工）`); skipToFeel(move); });
+  panel(`休息 <b id="restN">${step.dur}</b> 秒`, `<span class="adj">喝口水。想读就读封信，不读也行。</span><div class="letter">${txt}<small>—— ${from}</small></div>`,
+    [["歇好了，开始下一组", () => endRest(() => nextStep())], ["下一组少做点", reduce, true], [`${isSquat ? legName() : "扶墙推"}今天就到这`, skip, true]], true);
   if (isSquat && useCam && R.odd) { step.odd = { t: 0, side: Math.random() < .5 ? -1 : 1, got: false }; bubble(R.oddOwner, `咦，我的${R.oddName.slice(3)}混进货里了！伸手碰一下就能拿出来。不拿也没关系。`, 5); }
   else if (isSquat) { bubble("克里", `货里混进了${R.oddName}，我先帮你放一边了。`, 4); st.oddFound = false; }
 }
 function restTick(dt, now) {
   step.left -= dt; const n = Math.max(0, Math.ceil(step.left)); const el = $("restN"); if (el) el.textContent = n;
   $("bar").style.width = `${clamp(1 - step.left / step.dur, 0, 1) * 100}%`;
-  if (step.left <= 0 && !step.ready) { step.ready = true; sfx.bell(); say("休息够了。想多歇就多歇。", "rest_over"); $("restN").parentElement.innerHTML = "休息够了，准备好就开始"; }
+  if (step.left <= 0 && !step.ready) { step.ready = true; sfx.bell(); say("休息够了。想多歇就多歇。", "rest_over"); if (el) el.parentElement.innerHTML = "休息够了，准备好就开始"; }
   const o = step.odd; if (!o || o.got) return;
   o.t += dt; if (o.t > 14) { step.odd = null; st.oddFound = false; bubble(R.oddOwner, R.oddMissed, 4); return; }
   const p = oddPos(o);
@@ -461,9 +551,10 @@ function restTick(dt, now) {
 }
 function oddPos(o) { const cx = body.ls && body.rs ? (body.ls.x + body.rs.x) / 2 : W / 2, sw = body.sw || 150; return { x: clamp(cx + o.side * sw * 1.25, 50, W - 50), y: clamp(shY() - sw * .1 + Math.sin(o.t * 2) * 8, 120, H * .6) }; }
 
-// ---- feel ----
+// ---- feel (only asked if that move has at least one recorded set) ----
 function startFeel() {
   const name = step.move === "squat" ? legName() : "扶墙推";
+  if (!st[step.move].length) return nextStep();
   $("panel").hidden = true;
   modal(`<h2>${name}做完了，感觉怎样？</h2><p class="note">只问这一次，用来调下次的量。</p>`, [
     ["很轻松", () => feel("easy")], ["适中，还能再做两三个", () => feel("ok"), true], ["太吃力", () => feel("hard"), true]]);
@@ -472,68 +563,79 @@ function feel(v) { if (step.move === "squat") st.feelSquat = v; else st.feelPush
 
 // ---- push ----
 function startPushIntro() {
-  bubble("Nova", "货车卡在码头的木板缝里了。每推完一组，它就往前挪一大段。", 5);
+  bubble("Nova", "货车卡在码头的木板缝里了。每推完一组，它就往前挪一大段。", 5, null, "cue");
   $("panel").hidden = true;
   later(1200, () => teach("wallpush", () => panel("走到墙边，不用看手机", "跟着声音推。觉得难就站近一点，轻松就站远一点。", [["准备好了", () => nextStep()]])));
 }
 let push = null;
+// phases: "wait" (earlier lines finish) → "count" (3-2-1) → "go" (rhythm). The set clock only starts at "go".
 function startPush() {
-  push = { n: target.push[step.set], t: -3, lastKey: null, rep: 0, set: step.set };
-  bubble("克里", step.set === 0 ? "我数三下就开始。跟着我的声音推。" : `最后一段，把货车推到${R.dest}门口。`, 3.5);
+  push = { n: target.push[step.set], phase: "wait", ct: 0, t: 0, lastKey: null, rep: 0, set: step.set };
+  bubble("克里", step.set === 0 ? "我数三下就开始。跟着我的声音推。" : `最后一段，把货车推到${R.dest}门口。`, 3.5, null, "cue");
   panel(`扶墙推 · 计划 ${push.n} 个`, "靠近墙 2 秒，推回来 1 秒。做到还能再做两三个就停。", [["这组做完了", () => pushDone()]], true);
 }
 function pushTick(dt) {
-  const P = push; if (P.closed) return; P.t += dt;
-  if (P.t < 0) { if (P.t < -2.9 && !voiceIdle()) { P.t = -3; return; } const k = Math.ceil(-P.t); if (k !== P.lastKey) { P.lastKey = k; say(String(k), null, { cut: true }); } return; }
+  const P = push; if (P.closed) return;
+  if (P.phase === "wait") { if (voiceIdle()) { P.phase = "count"; P.ct = 0; P.lastKey = null; } return; }
+  if (P.phase === "count") { const k = 3 - Math.floor(P.ct); if (k !== P.lastKey) { P.lastKey = k; say(String(k), null, { pri: "beat" }); } P.ct += dt; if (P.ct >= 3) { P.phase = "go"; P.lastKey = null; } return; }
+  P.t += dt;
   const rep = Math.floor(P.t / 3.2), ph = P.t % 3.2;
-  if (rep >= P.n) { if (!P.doneSaid) { P.doneSaid = true; say("这组够了，离开墙站好。"); later(1200, () => pushDone()); } return; }
+  if (rep >= P.n) { if (!P.doneSaid) { P.doneSaid = true; P.rep = P.n; say("这组够了，离开墙站好。"); later(1200, () => pushDone()); } return; }
   const key = rep * 2 + (ph >= 2 ? 1 : 0);
-  if (key !== P.lastKey) { P.lastKey = key; P.rep = rep; if (ph < 2) say(rep === 0 ? "慢慢靠近墙" : `${rep + 1}，靠近`, rep === 0 ? "wp_in" : null, { cut: true }); else say("推回来", "wp_out", { cut: true }); }
+  if (key !== P.lastKey) { P.lastKey = key; P.rep = rep; if (ph < 2) say(rep === 0 ? "慢慢靠近墙" : `${rep + 1}，靠近`, rep === 0 ? "wp_in" : null, { pri: "beat" }); else say("推回来", "wp_out", { pri: "beat" }); }
   $("cue").textContent = `扶墙推 · 第 ${rep + 1} 拍 / ${P.n}`;
   $("bar").style.width = `${clamp(P.t / (P.n * 3.2), 0, 1) * 100}%`;
 }
 function pushDone() {
-  if (step.type !== "push" || push.closed) return; push.closed = true;
-  const guess = push.doneSaid ? push.n : Math.max(0, push.rep + (push.t > 0 ? 1 : 0));
-  confirmSet("扶墙推这组", guess, "节奏只是带拍子，不代表我看到了。按你实际做的来。", (reps) => {
-    if (reps !== null) st.push.push(reps); else st.skippedSets.push(`扶墙推第${push.set + 1}组`);
-    cart = Math.min(2, st.push.length); sfx.chime();
-    if (reps !== null) bubble("克里", push.set === 0 ? "货车挪出木板缝了！码头大门开了。" : `货车到${R.dest}门口了。`, 4);
-    later(1200, () => nextStep());
+  if (!step || step.type !== "push" || push.closed) return; push.closed = true;
+  const guess = push.doneSaid ? push.n : push.phase === "go" ? push.rep + 1 : 0;
+  confirmSet("扶墙推这组", guess, "节奏只是带拍子，不代表我看到了。按你实际做的来。", (v) => {
+    recordSet("push", push.set, v);
+    const moved = v !== null; cart = Math.min(2, st.push.length);
+    if (moved) { sfx.chime(); bubble("克里", cart === 1 ? "货车挪出木板缝了！码头大门开了。" : `货车到${R.dest}门口了。`, 4); }
+    later(moved ? 1200 : 200, () => nextStep());
   });
 }
 let cart = 0;
 
-// ---- balance (optional) ----
+// ---- balance (optional; counts only when the timer ran out and she confirms) ----
 function startBalanceAsk() {
+  st.balance = "skipped";
   panel("可选：扶墙单腿站，每边 20 秒", `练脚踝和臀侧的稳定。<div style="background:#fffaf0;border-radius:12px;margin:6px auto;width:150px">${EX.balance.a}</div>`, [["做一下", () => {
     steps.splice(si + 1, 0, { type: "balance", tag: "单腿站", dur: 45, cues: [[0, "扶墙，抬起左脚", "站稳就好，晃也没关系"], [22, "换右脚", "还是扶着墙"]] });
-    st.balance = "done"; nextStep(); }], ["跳过，去放松", () => nextStep(), true]]);
+    st.balance = "started"; nextStep(); }], ["跳过，去放松", () => nextStep(), true]]);
+}
+function balanceFinished() {
+  $("panel").hidden = true;
+  modal("<h2>单腿站做完了吗？</h2>", [["两边都做了", () => { st.balance = "done"; nextStep(); }], ["做了一部分", () => { st.balance = "partial"; nextStep(); }, true], ["没做", () => { st.balance = "skipped"; nextStep(); }, true]]);
 }
 
 // ---- end ----
-function fmtSet(arr) { if (!arr.length) return "没做"; return arr.map((r) => (r < 0 ? "1 组（没数）" : `${r} 个`)).join(" + "); }
-const FEEL = { easy: "很轻松", ok: "适中", hard: "太吃力", null: "没答" };
-function adviceFor(f) { return f === "easy" ? "下次可以小幅加一点（每组多 2 个）。" : f === "hard" ? "下次可以少做几个，或者换简单一点的版本。" : f === "ok" ? "强度刚好，下次保持。" : ""; }
+function fmtSet(arr) { return arr.map((r) => (r.status === "counted" ? `${r.reps} 个` : "1 组（没数）")).join(" + "); }
+const FEEL = { easy: "很轻松", ok: "适中", hard: "太吃力" };
+function adviceFor(f) { return f === "easy" ? "这次觉得轻松，下次先保持；连续几次都轻松，再考虑小幅加量。" : f === "hard" ? "下次可以少做几个，或者换简单一点的版本。" : f === "ok" ? "强度刚好，下次保持。" : ""; }
 function finish() {
-  running = false; stepId++; stopCamera(); stopVoice();
-  ["panel", "hud", "bubble", "modal"].forEach((i) => ($(i).hidden = true));
+  running = false; paused = false; endAfterModal = false; stepId++; timers = []; stopCamera(); stopVoice();
+  ["panel", "hud", "bubble", "modal", "pauseScreen"].forEach((i) => ($(i).hidden = true));
   const mins = Math.round((Date.now() - st.startedAt) / 60000); store.set("mdRuns", store.get("mdRuns", 0) + 1);
   const did = st.squat.length || st.push.length;
-  const log = { at: new Date().toISOString(), route: routeId, leg, cam: useCam, squat: st.squat, push: st.push, squatCamCycles: st.squatCam, feelSquat: st.feelSquat, feelPush: st.feelPush, balance: st.balance, oddFound: st.oddFound, lost: st.lost, skipped: st.skippedSets, minutes: mins };
+  if (st.balance === "started") st.balance = "not finished";
+  const log = { id: st.id, at: new Date().toISOString(), route: routeId, leg, cam: useCam, squatModes: [...st.modes], squat: st.squat, push: st.push, squatCamCycles: st.squatCam, feelSquat: st.feelSquat, feelPush: st.feelPush,
+    balance: st.balance, oddFound: st.oddFound, lost: st.lost, skipped: st.skippedSets, restSec: st.restSec, lettersShown: st.lettersShown.length, totalMinutes: mins };
+  const body1 = [];
+  if (st.squat.length) body1.push(`<b>${legName()}</b>：${fmtSet(st.squat)}（你确认的）${st.squatCam ? `<br><span class="note">镜头另外看到上身降低 ${st.squatCam} 次，只作参考</span>` : ""}<br>练到：大腿前侧、臀部。${st.feelSquat ? "感觉" + FEEL[st.feelSquat] + "。" : ""}`);
+  if (st.push.length) body1.push(`<b>扶墙推</b>：${fmtSet(st.push)}（你确认的）<br>练到：胸、肩膀前侧、手臂后侧。${st.feelPush ? "感觉" + FEEL[st.feelPush] + "。" : ""}`);
+  if (st.balance === "done" || st.balance === "partial") body1.push(`<b>单腿站</b>：${st.balance === "done" ? "两边都做了" : "做了一部分"}，练脚踝和臀侧稳定。`);
+  if (!body1.length) body1.push("这次没有记下完成的动作。没关系，下次再来。");
+  const advice = [st.squat.length && adviceFor(st.feelSquat) && legName() + "：" + adviceFor(st.feelSquat), st.push.length && adviceFor(st.feelPush) && "扶墙推：" + adviceFor(st.feelPush)].filter(Boolean);
   const e = $("endScreen"); e.hidden = false;
   e.innerHTML = `<h2>${did ? "今天的活干完了" : "今天先到这里"}</h2>
-  <div class="sum"><h3>今日身体收获</h3>
-    <b>${legName()}</b>：${fmtSet(st.squat)}（你确认的）${st.squatCam ? `<br><span class="note">镜头另外看到上身降低 ${st.squatCam} 次，只作参考</span>` : ""}<br>练到：大腿前侧、臀部。${FEEL[st.feelSquat] !== "没答" ? "感觉" + FEEL[st.feelSquat] + "。" : ""}<br>
-    <b>扶墙推</b>：${fmtSet(st.push)}（你确认的）<br>练到：胸、肩膀前侧、手臂后侧。${FEEL[st.feelPush] !== "没答" ? "感觉" + FEEL[st.feelPush] + "。" : ""}<br>
-    ${st.balance === "done" ? "<b>单腿站</b>：做了，练脚踝和臀侧稳定。<br>" : ""}
-    用时约 ${mins} 分钟。<br>
-    <span class="note">${[adviceFor(st.feelSquat) && legName() + "：" + adviceFor(st.feelSquat), adviceFor(st.feelPush) && "扶墙推：" + adviceFor(st.feelPush)].filter(Boolean).join("<br>")}</span>
-    <br><span class="note">这周腿和推有了。下一节可以练背、核心和单腿。</span></div>
+  <div class="sum"><h3>今日身体收获</h3>${body1.join("<br>")}<br>本次总用时约 ${mins} 分钟（含教学和休息）。
+    ${advice.length ? `<br><span class="note">${advice.join("<br>")}</span>` : ""}</div>
   <div class="sum"><h3>今日小岛变化</h3>
-    ${st.push.length >= 2 ? R.endWorld : st.push.length === 1 ? `货车挪出了码头，居民接力把货送到了${R.dest}。` : `货装好了，居民说货车明天再推也不迟。`}<br>
+    ${st.push.length >= 2 ? R.endWorld : st.push.length === 1 ? `货车挪出了码头，居民接力把货送到了${R.dest}。` : st.squat.length ? `货装好了，居民说货车明天再推也不迟。` : `码头今天休息，货还在原地等你。`}<br>
     ${st.oddFound === true ? `你把${R.oddName}还给了${R.oddOwner}。` : st.oddFound === false ? R.oddMissed : ""}
-    ${st.letters.length ? `<br>休息时读了 ${st.letters.length} 封信。` : ""}</div>
+    ${st.lettersShown.length ? `<br>休息时收到 ${st.lettersShown.length} 封信。` : ""}</div>
   <div class="q">这节有运动感吗？<div class="seg" data-q="effort"><button>轻松</button><button>适中</button><button>吃力</button></div></div>
   <div class="q">想再做这节课吗？<div class="seg" data-q="again"><button>想</button><button>还行</button><button>不太想</button></div></div>
   <div class="q">长度？<div class="seg" data-q="length"><button>太短</button><button>刚好</button><button>终于结束了</button></div></div>
@@ -545,8 +647,9 @@ function finish() {
   const ans = {};
   e.querySelectorAll(".seg[data-q]").forEach((sg) => sg.querySelectorAll("button").forEach((b) => (b.onclick = () => { sg.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); ans[sg.dataset.q] = b.textContent; })));
   const full = () => ({ ...log, answers: ans, comment: $("comment").value.trim() });
-  $("saveBtn").onclick = () => { const all = store.get("morningDeliveryLog", []); all.push(full()); store.set("morningDeliveryLog", all); $("endMsg").textContent = "存好了（只在这台手机上）。"; };
-  $("copyBtn").onclick = async () => { const f = full(); const txt = `【晨间配送·训练A 反馈】\n路线：${R.who}的${routeId === "carrot" ? "胡萝卜" : "茶具"}｜${legName()}｜${useCam ? "摄像头" : "声音"}\n${legName()}：${fmtSet(st.squat)}（镜头上身降低 ${st.squatCam} 次）感觉 ${FEEL[st.feelSquat]}\n扶墙推：${fmtSet(st.push)} 感觉 ${FEEL[st.feelPush]}\n单腿站：${st.balance === "done" ? "做了" : "跳过"}｜跳过的组：${st.skippedSets.join("、") || "无"}｜追踪中断 ${st.lost} 次｜约 ${mins} 分钟\n运动感：${ans.effort || "-"}｜想再做：${ans.again || "-"}｜长度：${ans.length || "-"}｜平台好玩：${ans.lift || "-"}\n意见：${f.comment || "-"}`;
+  const BAL = { done: "两边都做了", partial: "做了一部分", skipped: "跳过", "not offered": "没到这一步", "not finished": "开始了，没做完" };
+  $("saveBtn").onclick = () => { const all = store.get("morningDeliveryLog", []).filter((x) => x.id !== log.id); all.push(full()); store.set("morningDeliveryLog", all); $("endMsg").textContent = "存好了（只在这台手机上）。再点一次会覆盖这次的，不会重复。"; };
+  $("copyBtn").onclick = async () => { const f = full(); const txt = `【晨间配送·训练A 反馈】\n路线：${R.who}的${routeId === "carrot" ? "胡萝卜" : "茶具"}｜${legName()}｜${useCam ? "摄像头" : "声音"}\n${legName()}：${fmtSet(st.squat) || "没做"}（镜头上身降低 ${st.squatCam} 次）感觉 ${FEEL[st.feelSquat] || "-"}\n扶墙推：${fmtSet(st.push) || "没做"} 感觉 ${FEEL[st.feelPush] || "-"}\n单腿站：${BAL[st.balance]}｜没做的组：${st.skippedSets.join("、") || "无"}｜休息（秒）：${st.restSec.join("、") || "-"}｜追踪中断 ${st.lost} 次｜总用时约 ${mins} 分钟｜深蹲方式：${[...st.modes].join("+") || "-"}\n运动感：${ans.effort || "-"}｜想再做：${ans.again || "-"}｜长度：${ans.length || "-"}｜平台好玩：${ans.lift || "-"}\n意见：${f.comment || "-"}`;
     try { await navigator.clipboard.writeText(txt); $("endMsg").textContent = "复制好了，去贴吧。"; } catch { $("comment").value = txt; $("endMsg").textContent = "没能自动复制，已经放进上面的框里了，长按全选复制。"; } };
   $("againBtn").onclick = () => { e.hidden = true; $("startScreen").hidden = false; };
   window.__md && (window.__md.log = log);
@@ -560,29 +663,37 @@ $("startBtn").onclick = async () => {
   initAudio(); $("startMsg").textContent = ""; R = ROUTES[routeId];
   if (useCam) { $("startScreen").hidden = true; const ok = await openCamera(); if (!ok) { useCam = false; $("startScreen").hidden = false; $("startMsg").textContent = "没能打开摄像头，已经改成跟声音做。再点一次「开工」。"; document.querySelectorAll("#camSeg button").forEach((b) => b.classList.toggle("on", b.dataset.v === "voice")); return; } }
   $("startScreen").hidden = true; $("hud").hidden = false;
-  target = { squat: [8, 8], push: [8, 8] }; resetStats(); steps = buildSteps(); running = true; runId++; cart = 0; sessionT = 0; sfx.bell(); startStep(0);
+  body.nose = body.ls = body.rs = null; body.seen = body.shSeen = -1e9; base = null;
+  target = { squat: [8, 8], push: [8, 8] }; resetStats(); steps = buildSteps(); running = true; paused = false; cart = 0; sessionT = 0; sfx.bell(); startStep(0);
 };
 $("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "🔇" : "🔊"; if (muted) stopVoice(); };
-$("stopBtn").onclick = () => modal("<h2>今天到这里？</h2><p class='note'>做了多少记多少，没做完也没关系。</p>", [["结束，看看今天练了什么", () => finish()], ["继续", () => {}, true]]);
+$("stopBtn").onclick = () => pause("button");
+$("resumeBtn").onclick = () => resume();
+$("endBtn").onclick = () => stopSession();
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause("hidden"); });
 
 // ---------- loop ----------
 let lastT = performance.now();
 function loop(now) {
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
-  if (running) {
-    track(now); stepT += dt; sessionT += dt;
+  if (running && !paused) {
+    track(now); stepT += dt; sessionT += dt; tickTimers(dt);
     if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) { $("bubble").style.opacity = 0; setTimeout(() => { if (bubbleT <= 0) $("bubble").hidden = true; }, 400); } }
-    const t = step && step.type;
-    if (t === "timed" || t === "balance") timedTick(dt, now);
-    else if (t === "lift" && $("modal").hidden) liftTick(dt, now);
+    const t = step && step.type, free = $("modal").hidden;
+    if (t === "talk") talkTick();
+    else if ((t === "timed" || t === "balance") && free) timedTick(dt, now);
+    else if (t === "lift" && free) liftTick(dt, now);
     else if (t === "rest") restTick(dt, now);
-    else if (t === "push" && $("modal").hidden) pushTick(dt);
+    else if (t === "push" && free) pushTick(dt);
   }
   draw(now);
   requestAnimationFrame(loop);
 }
+// A new cue never cuts the previous one: when a cue is due while the last one is still being spoken,
+// the step clock waits for it (the phase stretches by a moment instead of the explanation being cut off).
 function timedTick(dt, now) {
   const s = step; let ci = 0; s.cues.forEach((c, i) => { if (stepT >= c[0]) ci = i; });
+  if (ci !== s.ci && s.ci >= 0 && !voiceIdle()) { stepT -= dt; ci = s.ci; }
   if (ci !== s.ci) { s.ci = ci; const c = s.cues[ci];
     $("cue").textContent = c[1];
     $("hint").innerHTML = (c[3] ? `<div style="display:flex;gap:10px;align-items:center;text-align:left;margin-top:6px"><div style="background:#fffaf0;border-radius:12px;flex:none;width:90px">${EX[c[3]].a.replace('width="120" height="160"', 'width="90" height="120"')}</div><div>${c[2]}${c[4] ? `<br><b style="color:var(--gold)">为什么：</b>${c[4]}` : ""}</div></div>` : c[2]);
@@ -592,7 +703,7 @@ function timedTick(dt, now) {
     const up = body.wr.some((w) => w.y < shY() - body.sw * .4);
     if (up && !s.armUp && s.lit < 5) { s.lit++; sfx.good(); } s.armUp = up;
   }
-  if (stepT >= s.dur) { sfx.bell(); nextStep(); }
+  if (stepT >= s.dur && voiceIdle()) { sfx.bell(); if (s.type === "balance") balanceFinished(); else nextStep(); }
 }
 
 // ---------- draw ----------
@@ -624,15 +735,15 @@ function drawLift(now) {
   // rail + shelf + dock
   ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(x - 40, top - 10, 6, bot - top + 40); ctx.fillRect(x + 34, top - 10, 6, bot - top + 40);
   ctx.fillStyle = "rgba(160,110,60,.85)"; ctx.fillRect(x - 90, top - 14, 50, 8); ctx.fillRect(x - 90, bot + 38, 50, 8);
-  const placed = L.mode === "cam" ? L.cycles : L.beat;
+  const placed = delivered();
   for (let i = 0; i < Math.min(placed, 8); i++) emoji(L.set === 0 ? R.items[i % 4] : "📦", x - 80 + (i % 4) * 12, top - 28 - Math.floor(i / 4) * 22, 20);
   if (L.set === 1) { emoji("🛒", W * .2, H * .74, 48); for (let i = 0; i < Math.min(placed, 6); i++) emoji(R.items[i % 4], W * .2 - 20 + (i % 3) * 18, H * .7 - Math.floor(i / 3) * 16, 16); }
   rr(x - 44, py, 88, 14, 5); ctx.fillStyle = L.down ? "#9ff0cf" : "#ffd97a"; ctx.fill();
-  emoji(L.set === 0 && (L.mode === "cam" ? L.cycles : L.beat) === L.n - 1 ? R.odd : R.item, x, py - 18, 30);
+  emoji(placed < L.n ? itemAt(placed) : R.item, x, py - 18, 30);
   L.flying.forEach((f) => emoji(f.e, lerp(x, x - 65, f.t), lerp(py - 20, top - 30, f.t) - Math.sin(f.t * 3.1) * 30, 26));
   // count
   ctx.fillStyle = "#fff8ec"; ctx.font = `700 34px ${FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "top";
-  ctx.fillText(`${placed} / ${L.n}`, 16, 64); ctx.font = `14px ${FONT}`; ctx.globalAlpha = .8; ctx.fillText(L.mode === "cam" ? "运送（镜头）" : "节拍", 18, 104); ctx.globalAlpha = 1;
+  ctx.fillText(`${placed} / ${L.n}`, 16, 64); ctx.font = `14px ${FONT}`; ctx.globalAlpha = .8; ctx.fillText(L.mode === "voice" ? "节拍" : "运送（镜头）", 18, 104); ctx.globalAlpha = 1;
   // head marker + guide
   if (L.mode === "cam" && base && body.nose) {
     const gy = base.nose + base.sw * .15; ctx.setLineDash([8, 8]); ctx.strokeStyle = L.down ? "#9ff0cf" : "rgba(255,217,122,.8)"; ctx.lineWidth = 2;
@@ -644,16 +755,18 @@ function drawCart(now) {
   const y = H * .3, x0 = W * .12, x1 = W * .88;
   ctx.strokeStyle = "rgba(200,160,110,.6)"; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x0, y + 26); ctx.lineTo(x1, y + 26); ctx.stroke();
   emoji("⚓", x0, y - 4, 26); emoji(R.dest === "柳桥集市" ? "🏪" : "🍵", x1, y - 6, 34);
-  let k = cart / 2; if (step.type === "push" && push && !push.closed && push.t > 0) k += Math.sin(now / 300) * .006;
+  let k = cart / 2; if (step.type === "push" && push && !push.closed && push.phase === "go") k += Math.sin(now / 300) * .006;
   const cx = lerp(x0 + 30, x1 - 40, k); emoji("🛒", cx, y, 44); emoji(R.item, cx, y - 26, 20);
-  if (step.type === "push" && push && push.t > 0 && !push.closed) { const ph = push.t % 3.2; const r = ph < 2 ? 30 + ph * 18 : 66 - (ph - 2) * 30;
+  if (step.type === "push" && push && push.phase === "go" && !push.closed) { const ph = push.t % 3.2; const r = ph < 2 ? 30 + ph * 18 : 66 - (ph - 2) * 30;
     ctx.strokeStyle = ph < 2 ? "rgba(255,217,122,.7)" : "rgba(159,240,207,.9)"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(W / 2, H * .52, r, 0, 7); ctx.stroke(); }
 }
 requestAnimationFrame(loop);
-
 // test hook
 window.__md = { get step() { return step && step.type; }, get si() { return si; }, get lift() { return lift; }, get push() { return push; }, get st() { return st; }, get target() { return target; },
-  next: () => nextStep(), finish: () => finish(), skipTime: (s) => { stepT += s; if (step && step.type === "rest") step.left -= s; if (push) push.t += s; if (lift && lift.mode === "voice") lift.beatT += s; } };
+  get paused() { return paused; }, get stepT() { return stepT; }, voiceIdle: () => voiceIdle(),
+  next: () => nextStep(), finish: () => finish(), skipTime: (s) => { stepT += s; timers.forEach((t) => (t.left -= s)); if (step && step.type === "rest") step.left -= s;
+    if (push && step && step.type === "push") { if (push.phase === "go") push.t += s; else if (push.phase === "count") push.ct += s; }
+    if (lift && lift.mode === "voice" && lift.vphase === "go") lift.beatT += s; } };
 </script>
 </body>
 </html>
