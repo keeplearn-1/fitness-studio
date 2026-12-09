@@ -94,8 +94,8 @@ const MOVES = {
   clap: { name: "举手拍", how: "两手从身体两侧举过头顶，拍一下", col: "#ffd86b", lane: 1 },
   pl: { name: "左拳", how: "左手往正前方出拳，手肘留点弯，收回下巴", col: "#4da3ff", lane: 0 },
   pr: { name: "右拳", how: "右手往正前方出拳，转一点腰，收回下巴", col: "#ff9a3c", lane: 2 },
-  up: { name: "推天", how: "两手往上推过头顶，同时踮一下脚", col: "#c39bff", lane: 1 },
-  open: { name: "手臂开合", how: "两手往两边打开到肩膀高度，再收回胸前", col: "#7fd6ff", lane: 1 },
+  up: { name: "推天", how: "两手往上推过头顶，可以踮一下脚，也可以不踮", col: "#c39bff", lane: 1 },
+  open: { name: "手臂开合", how: "两手往两边打开到肩膀高度，再收回胸前；空间不够就开小一点", col: "#7fd6ff", lane: 1 },
 };
 // a track is a list of sections, each a number of eights; "every" = beats per move. Feet march the whole time.
 // a track: sections in eights. Every judged section starts with one eight of "watch Keli" (no notes).
@@ -126,7 +126,8 @@ const TRACKS = [
 ];
 const SHOUTS = ["就是这样！", "核心收紧！", "汗水在为你鼓掌！", "跟上了，漂亮！", "手臂再打开一点！", "呼吸别憋着！", "你比刚才更稳了！", "最后冲一下！"];
 const TEMPO_STEPS = [0.82, 0.91, 1, 1.08, 1.17], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
-let tempoIdx = clamp(Number(S.store.get("danceTempo", 2)), 0, 4), lenSel = S.store.get("danceLen", "short"), track = TRACKS[0];
+const tired = (() => { const c = S.getContext(); return c && S.contextIsToday(c) && (c.energy === "low" || c.body === "gentle"); })();
+let tempoIdx = tired ? Math.min(1, Number(S.store.get("danceTempo", 2))) : clamp(Number(S.store.get("danceTempo", 2)), 0, 4), lenSel = S.store.get("danceLen", "short"), track = TRACKS[0];
 const bestOf = () => (S.store.get("danceBest", {}))[track.id] || 0;
 
 // ---------- start screen ----------
@@ -137,7 +138,7 @@ function renderStart() {
   const used = new Set([...track.intro, ...track.body, ...track.outro].flatMap((s) => s.m.split(",")));
   $("moveList").innerHTML = [...used].map((k) => `<div><canvas data-demo="${k}" width="120" height="130" style="width:90px;height:98px;display:block;margin:0 auto"></canvas><b style="color:${MOVES[k].col}">${MOVES[k].name}</b>${MOVES[k].how}</div>`).join("");
   document.querySelectorAll("#lenRow button").forEach((b) => { b.classList.toggle("on", b.dataset.v === lenSel); b.onclick = () => { lenSel = b.dataset.v; S.store.set("danceLen", lenSel); renderStart(); }; });
-  $("best").textContent = bestOf() ? "这首最高分：" + bestOf() : "";
+  $("best").innerHTML = (track.id === "t2" ? '<span style="color:#ffb38a;font-weight:400">这首会喘：跟不上就调慢节奏、不踮脚、幅度小一点；手肘别锁死，别为了分数硬撑。</span><br>' : "") + (bestOf() ? "这首最高分：" + bestOf() : "");
 }
 function setTempo(i) { tempoIdx = i; ["tempo", "pTempo"].forEach((id) => ($(id).value = i)); ["tempoName", "pTempoName"].forEach((id) => ($(id).textContent = TEMPO_NAMES[i])); S.store.set("danceTempo", i); }
 $("tempo").oninput = () => setTempo(+$("tempo").value); $("pTempo").oninput = () => setTempo(+$("pTempo").value);
@@ -268,8 +269,10 @@ function endSong(quit) {
   $("endStats").textContent = `跟上 ${hits}/${quit ? notes.filter((n) => n.judged).length : notes.length} 拍，完美 ${perfects} 次，最高连击 ${maxCombo}`;
   $("endBest").innerHTML = rec && score ? '<span class="record">这首的新纪录！</span>' : "这首最高分：" + (bests[track.id] || 0);
   $("endLine").textContent = "克里：" + pick(["跳得我都想跟着动了", "出汗了吧？喝口水", "动作越来越稳了", "再来一首我陪你"]);
-  if (!logged && playSec >= 20) { logged = true; S.appendLog({ id: "kd" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-dance", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: Math.round(playSec / 6) / 10, score, track: track.id, hits: useCam ? hits : null, cues: notes.length }, moves: [] }); }
-  $("chainBox").innerHTML = ""; S.chain.renderNext($("chainBox"), "dance"); $("endScreen").hidden = false;
+  $("chainBox").innerHTML = ""; $("endScreen").hidden = false;
+  const next = () => S.chain.renderNext($("chainBox"), "dance"), played = playSec / 60, sc = score, id = "kd" + startedAt.toString(36), t0 = startedAt, tid = track.id, hi = hits, nc = notes.length;
+  if (!logged && playSec >= 20) { logged = true; S.confirmCardio($("chainBox"), played, (m) => { if (m > 0) S.appendLog({ id, at: new Date().toISOString(), activity: "cottage-dance", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - t0) / 60000)), cardio: { activeMinutes: m, playedMinutes: Math.round(played * 10) / 10, score: sc, track: tid, hits: useCam ? hi : null, cues: nc }, moves: [] }); next(); }); }
+  else next();
 }
 function update(dt, nowMs) {
   const evs = events; events = [];

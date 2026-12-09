@@ -622,10 +622,12 @@
     $("endStats").textContent = `打中 ${hits}/${totalCues}，完美 ${perfects} 次，最高连击 ${maxCombo}`;
     $("endBest").innerHTML = isRecord && score > 0 ? '<span class="record">新纪录！</span>' : "最高分：" + best;
     $("endLine").textContent = "克里：" + pick(END_LINES);
-    // honest log: minutes actually played (cards running), as cardio
-    if (!logged && playSec >= 20) { logged = true; window.Studio.appendLog({ id: "kb" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-boxing", source: "confirmed",
-      minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: Math.round(playSec / 6) / 10, score, hits: useVoice ? null : hits, cues: totalCues }, moves: [] }); }
-    $("chainBox").innerHTML = ""; window.Studio.chain.renderNext($("chainBox"), "boxing");
+    // honest log: the game clock is an upper bound; only what she confirms counts as cardio. Score/hits are kept apart.
+    $("chainBox").innerHTML = "";
+    const S_ = window.Studio, next = () => S_.chain.renderNext($("chainBox"), "boxing"), played = playSec / 60, sc = score, hi = hits, tc = totalCues, id = "kb" + startedAt.toString(36), t0 = startedAt;
+    if (!logged && playSec >= 20) { logged = true; S_.confirmCardio($("chainBox"), played, (m) => { if (m > 0) S_.appendLog({ id, at: new Date().toISOString(), activity: "cottage-boxing", source: "confirmed",
+      minutes: Math.max(1, Math.round((Date.now() - t0) / 60000)), cardio: { activeMinutes: m, playedMinutes: Math.round(played * 10) / 10, score: sc, hits: useVoice ? null : hi, cues: tc }, moves: [] }); next(); }); }
+    else next();
     $("endScreen").hidden = false;
   }
 
