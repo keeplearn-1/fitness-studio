@@ -93,6 +93,7 @@ $("editCtx").onclick = (e) => { e.preventDefault(); openForm(); };
 // ---------- courses ----------
 const COURSES = [
   { id: "full", href: "full-body/", name: "全身 · 基础课", time: "5 / 10 / 20 分钟可选", what: "蹲、髋铰链、单腿、推、拉、核心，六类都练到", where: "按今天的情况自动换动作", min: 5 },
+  { id: "boxing", href: "boxing/", name: "有氧拳击 · 码头灯会", time: "8 / 12 分钟", what: "朝灯笼出拳，按回合，心肺 + 肩臂 + 核心", where: "不跳，原地小步踏；摄像头可选（正面）", min: 8 },
   { id: "play", href: "play/", name: "试玩 · 吊木板（新玩法小样）", time: "3–4 分钟", what: "深蹲 2 组：你蹲，吊车钩子就下去", where: "最好开摄像头，退后两三步", min: 3 },
   { id: "play-push", href: "play-push/", name: "试玩 · 敲钉子（扶墙推）", time: "约 3 分钟", what: "扶墙推 2 组：每推一下敲一颗钉子", where: "需要一面墙；跟着声音做", min: 3, need: ["wall"] },
   { id: "a", href: "../morning-delivery/", name: "训练 A · 腿和推（晨间配送）", time: "8–12 分钟", what: "深蹲或坐站、扶墙推", where: "需要一面墙；可开摄像头", min: 8, need: ["wall"] },
@@ -102,10 +103,14 @@ const COURSES = [
 ];
 function recommend() {
   const w = S.weekSets(), total = Object.values(w).reduce((a, b) => a + b, 0);
-  const todayStrong = S.log().some((e) => e.at && new Date(e.at).toDateString() === new Date().toDateString() && (e.activity === "cottage-full" || e.activity === "morning-delivery" || e.activity === "cottage-play-squat" || e.activity === "cottage-play-push"));
+  // strength sessions: give the same muscles a day off in between (NHS/CDC); cardio can go on back-to-back days
+  const STRENGTH = ["cottage-full", "morning-delivery", "cottage-play-squat", "cottage-play-push"];
+  const strongOn = (d) => S.log().some((e) => e.at && new Date(e.at).toDateString() === d.toDateString() && STRENGTH.includes(e.activity));
+  const todayStrong = strongOn(new Date()), yestStrong = strongOn(new Date(Date.now() - 864e5));
   if (ctx.body === "gentle") return { id: "office", why: "今天想轻一点：做个两三分钟的就很好，或者直接休息，也完全可以。", soft: true };
-  if (todayStrong) return { id: "office", why: "今天已经练过一节力量课了。想再动一动的话，做个轻的就好。" };
   if (ctx.minutes <= 3) return { id: "office", why: "时间不多，两三分钟的急件刚好。" };
+  if (todayStrong) return { id: ctx.minutes >= 8 ? "boxing" : "office", why: "今天已经练过一节力量课了。想再动一动，就打几回合拳练练心肺，或者今天就到这里。" };
+  if (yestStrong && ctx.minutes >= 8) return { id: "boxing", why: "昨天练了力量，肌肉今天歇一歇。打几回合拳练练心肺正好。" };
   const lacking = Object.entries(w).sort((a, b) => a[1] - b[1]).filter(([, n]) => n < 4).map(([p]) => S.PATTERNS[p].name);
   return { id: "full", why: total === 0 ? "这周还没练过，从全身课开始最划算。" : lacking.length ? `这周「${lacking.slice(0, 3).join("、")}」练得少，全身课会照顾到。` : "这周六类都练到了，再来一节全身课巩固，或者今天休息也行。" };
 }

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>有氧拳击 · 码头灯会</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#101a2c; color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  video { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); opacity:.35; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  .hud { position:fixed; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; display:flex; justify-content:space-between; align-items:center; z-index:3; }
+  .tag { background:rgba(0,0,0,.4); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .icon { background:rgba(0,0,0,.4); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:42px; height:42px; font-size:16px; margin-left:6px; }
+  .bottom { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 16px); z-index:3; text-align:center; background:linear-gradient(transparent, rgba(8,12,24,.85) 30%); }
+  .msg { font-size:19px; line-height:1.5; min-height:1.5em; margin:0 0 4px; }
+  .note { font-size:13px; opacity:.8; line-height:1.55; margin:4px 0; }
+  .btn { display:block; width:100%; max-width:420px; margin:8px auto 0; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:17px; font-weight:700; padding:12px 18px; font-family:inherit; text-decoration:none; }
+  .btn.ghost { background:rgba(0,0,0,.3); color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 16px; }
+  .screen { position:fixed; inset:0; background:rgba(8,12,24,.93); z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; overflow:auto; }
+  .screen h1, .screen h2 { color:var(--gold); margin:6px 0; }
+  .story { font-size:15px; line-height:1.6; background:rgba(255,248,236,.95); color:#2d3a3a; border-radius:14px; padding:9px 13px; text-align:left; margin:8px 0; max-width:420px; width:100%; }
+  .story b { color:#9a6a12; font-size:13px; display:block; }
+  .box { text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:8px 0; font-size:15px; line-height:1.7; max-width:420px; width:100%; }
+  .q { margin:10px 0 4px; font-size:15px; text-align:left; max-width:420px; width:100%; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; max-width:420px; width:100%; }
+  .chips button { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--cream); border-radius:14px; padding:9px 14px; font-size:15px; font-family:inherit; }
+  .chips button.on { background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border-color:transparent; font-weight:700; }
+</style>
+</head>
+<body>
+<video id="vid" playsinline muted hidden></video>
+<canvas id="g"></canvas>
+<div class="hud"><span class="tag" id="tag">有氧拳击</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+<div class="bottom"><p class="msg" id="msg"></p><p class="note" id="hint"></p><div id="acts"></div></div>
+
+<div class="screen" id="intro">
+  <h1>有氧拳击 · 码头灯会</h1>
+  <div class="story"><b>莫斯</b>今晚码头有灯会，灯笼得一盏一盏点亮。灯笼飘到哪边，你就朝哪边出拳，碰到它就亮了。</div>
+  <div class="box"><b>怎么打</b><br>· 两脚与肩同宽，膝盖微弯，两手握拳护在下巴前<br>· 出拳<b>不用打直</b>，手肘留一点弯；打完马上收回到下巴前<br>· 不跳，脚下原地小步踏就行，对膝盖友好，楼下也听不到<br>· 金灯笼：打中后<b>先把手收回下巴</b>，它才会亮成金色</div>
+  <div class="q">练多久？</div><div class="chips" id="lenChips"><button data-v="short">约 8 分钟（2 回合）</button><button data-v="std">约 12 分钟（3 回合）</button></div>
+  <div class="q">强度？</div><div class="chips" id="intChips"><button data-v="light">轻一点</button><button data-v="normal">平常</button><button data-v="good">状态好</button></div>
+  <button class="btn" id="camBtn">打开摄像头开始</button>
+  <button class="btn ghost" id="voiceBtn">不开摄像头，跟着口令打</button>
+  <p class="note">摄像头：手机立在前面，退后到能拍到上半身和两只手。</p>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div>
+<div class="screen" id="load" hidden><h2 id="loadText">正在叫醒摄像头…</h2></div>
+<div class="screen" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+<div class="screen" id="talk" hidden></div>
+<div class="screen" id="end" hidden></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const testMode = new URLSearchParams(location.search).has("test");
+const cv = $("g"), g = cv.getContext("2d"); let W = 0, H = 0;
+function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", resize); resize();
+
+// ---------- settings ----------
+const ctx = S.getContext();
+let len = ctx && ctx.minutes >= 12 ? "std" : "short", inten = ctx && (ctx.body === "gentle" || ctx.energy === "low") ? "light" : ctx && ctx.energy === "good" ? "good" : "normal";
+function chips(id, val, fn) { document.querySelectorAll(`#${id} button`).forEach((b) => { b.classList.toggle("on", b.dataset.v === val); b.onclick = () => { fn(b.dataset.v); chips(id, b.dataset.v, fn); }; }); }
+chips("lenChips", len, (v) => (len = v)); chips("intChips", inten, (v) => (inten = v));
+// seconds between lanterns; the talk test after each round nudges this up or down
+const GAP = { light: 1.7, normal: 1.3, good: 1.0 };
+let gap = 1.3;
+
+// ---------- sound ----------
+let ac = null; function tone(f, d, type = "sine", v = .08) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+const sfx = { hit: () => { tone(660, .08, "triangle", .09); setTimeout(() => tone(990, .1, "triangle", .07), 50); }, gold: () => { tone(988, .12); setTimeout(() => tone(1319, .14), 90); setTimeout(() => tone(1760, .2), 180); }, tick: () => tone(440, .05, "sine", .04), bell: () => { tone(1046, .5, "sine", .08); } };
+
+// ---------- camera: wrists and shoulders in screen space (mirrored like a mirror) ----------
+const video = $("vid"); let landmarker = null, stream = null, lastVT = -1, useCam = false;
+const body = { wr: [null, null], sh: null, sw: 0, nose: null, seen: -1e9 };
+async function openCamera() {
+  $("load").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); video.srcObject = stream; await video.play(); }
+  catch { $("load").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…（第一次会慢一点）";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  } catch (e) { console.error(e); stopCamera(); $("load").hidden = true; return false; }
+  $("load").hidden = true; video.hidden = false; return true;
+}
+function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; }
+function mapPoint(lm) { const vw = video.videoWidth || 1, vh = video.videoHeight || 1, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; return { x: (W - dw) / 2 + (1 - lm.x) * dw, y: (H - dh) / 2 + lm.y * dh }; }
+function track(now) {
+  if (!useCam) return;
+  if (testMode) { if (window.__body) Object.assign(body, window.__body, { seen: now }); return; }
+  if (!landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const P = (i, th) => (lm[i] && (lm[i].visibility ?? 1) > th ? mapPoint(lm[i]) : null);
+  const ls = P(11, .5), rs = P(12, .5), n = P(0, .5);
+  if (ls && rs) { body.sh = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 }; const w = Math.hypot(ls.x - rs.x, ls.y - rs.y); body.sw = body.sw ? lerp(body.sw, w, .15) : w; }
+  if (n) body.nose = n;
+  // her left hand shows on the left of the mirrored screen; smooth each wrist a little
+  [P(15, .5), P(16, .5)].forEach((p, i) => { const old = body.wr[i]; body.wr[i] = p ? (old && now - body.seen < 300 ? { x: lerp(old.x, p.x, .6), y: lerp(old.y, p.y, .6) } : p) : null; });
+  body.seen = now;
+}
+const visible = (now) => body.sh && body.sw > 20 && now - body.seen < 700;
+
+// ---------- lanterns ----------
+// spots relative to the shoulders: out to each side at shoulder height, and up-and-out. All reachable with a bent elbow.
+const SPOTS = { L: [-1.25, -.15], R: [1.25, -.15], LU: [-1.0, -1.1], RU: [1.0, -1.1] };
+const COMBOS = [["L"], ["R"], ["L", "R"], ["L", "L"], ["R", "L"], ["L", "R", "L"], ["LU", "RU"], ["L", "RU"], ["R", "LU"]];
+const SAY = { L: "左", R: "右", LU: "左上", RU: "右上" };
+let lanterns = [], sparks = [], lit = 0, golds = 0, roundLit = 0, queue = [], spawnT = 0, colorPick = "#ff9a5a";
+function spotXY(s) {
+  const sh = useCam && body.sh ? body.sh : { x: W / 2, y: H * .42 }, sw = useCam && body.sw ? body.sw : Math.min(W, H) * .22, [kx, ky] = SPOTS[s];
+  return { x: clamp(sh.x + kx * sw, 40, W - 40), y: clamp(sh.y + ky * sw, 70, H - 160) };
+}
+function spawn(s, now) {
+  const p = spotXY(s), gold = Math.random() < .12;
+  lanterns.push({ s, x: p.x, y: p.y, born: now, life: Math.max(1.6, gap * 1.6) * 1000, gold, state: "live", pendingGold: false });
+  S.say(SAY[s], true); sfx.tick();
+}
+function hitTest(now) {
+  if (!useCam) return;
+  lanterns.forEach((l) => {
+    if (l.state === "pending") { // gold: the hand has to come back to the chin first
+      const back = body.nose && body.wr.some((w) => w && Math.hypot(w.x - body.nose.x, w.y - body.nose.y) < body.sw * .9);
+      if (back) { light(l, true, now); } else if (now - l.hitAt > 1200) light(l, false, now);
+      return;
+    }
+    if (l.state !== "live") return;
+    const r = Math.max(46, body.sw * .55);
+    if (body.wr.some((w) => w && Math.hypot(w.x - l.x, w.y - l.y) < r)) { if (l.gold) { l.state = "pending"; l.hitAt = now; } else light(l, false, now); }
+  });
+}
+function light(l, gold, now) {
+  l.state = "lit"; l.litAt = now; l.goldLit = gold; lit++; roundLit++; if (gold) { golds++; sfx.gold(); } else sfx.hit();
+  for (let i = 0; i < 12; i++) sparks.push({ x: l.x, y: l.y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .8) * 260, t: 0, c: gold ? "#ffe27a" : colorPick });
+}
+
+// ---------- session plan (fitness-boxing shape: warm-up → technique → rounds with active recovery → cooldown) ----------
+let plan = [], pi = -1, step = null, t = 0, ph = "intro", paused = false, running = false, startedAt = 0, activeSec = 0, talkLog = [], cueI = -1, ended = false;
+function buildPlan() {
+  const rounds = len === "std" ? 3 : 2, roundSec = inten === "light" ? 75 : inten === "good" ? 120 : 90;
+  plan = [{ k: "warm", dur: len === "std" ? 120 : 90, cues: [[0, "原地小步踏，手臂放松甩一甩"], [25, "肩膀往后绕圈"], [50, "两手握拳护在下巴前，脚踩稳"], [75, "慢慢出几拳，手肘留一点弯，打完收回来"]] }];
+  for (let r = 0; r < rounds; r++) { plan.push({ k: "round", r, dur: roundSec }); if (r < rounds - 1) plan.push({ k: "recover", r, dur: 45 }); }
+  plan.push({ k: "cool", dur: 90, cues: [[0, "慢慢原地走，呼吸放慢"], [30, "手臂交叉抱一下肩膀，拉一拉后背"], [60, "一只手搭在对侧肩上，轻轻拉手臂，换另一边"]] });
+}
+function next() { S.stopVoice(); startStep(pi + 1); }
+function startStep(i) {
+  pi = i; step = plan[i]; t = 0; cueI = -1; lanterns = []; queue = []; spawnT = 0;
+  if (!step) return finish();
+  const total = plan.filter((p) => p.k === "round").length;
+  if (step.k === "warm") { ph = "timed"; $("tag").textContent = "热身"; msg("先把身体活动开", "跟着口令慢慢来"); acts([["跳过热身", () => next(), true]]); }
+  if (step.k === "cool") { ph = "timed"; $("tag").textContent = "放松"; msg("灯会结束，慢慢放松", ""); acts([["跳过放松", () => next(), true]]); }
+  if (step.k === "round") { ph = "round"; roundLit = 0; $("tag").textContent = `第 ${step.r + 1} / ${total} 回合`; sfx.bell(); S.say(`第 ${step.r + 1} 回合，开始！`); msg("灯笼飘到哪边，就朝哪边出拳", useCam ? "手肘留点弯，打完收回下巴" : "跟着口令出拳：左、右、左上、右上"); acts([["这回合先停", () => endRound(), true]]); }
+  if (step.k === "recover") { ph = "timed"; step.cues = [[0, "原地小步踏，手放下来甩一甩"], [25, "还能说话吗？深呼吸"]]; $("tag").textContent = "缓一缓"; msg("原地小步踏，别停下来", "这是让心跳慢慢降一点，不是全停"); acts([["好了，下一回合", () => next()]]); }
+}
+function endRound() { if (ph !== "round") return; ph = "talk"; S.stopVoice(); sfx.bell(); lanterns = []; askTalk(); }
+function askTalk() {
+  // talk test (CDC): can talk but not sing = moderate; can only say a few words = vigorous
+  const sc = $("talk"); sc.hidden = false;
+  sc.innerHTML = `<h2>这回合点亮了 ${roundLit} 盏</h2><p class="note">试着说一句话：「今晚的灯笼真好看」。现在感觉？</p><div id="tacts" style="width:100%;max-width:420px"></div>`;
+  const opts = [["说得很轻松，还能唱歌", "easy"], ["能说话，但唱不了歌", "ok"], ["只能说几个字就要喘", "hard"]];
+  opts.forEach(([l, v], k) => { const b = document.createElement("button"); b.className = "btn" + (k ? " ghost" : ""); b.textContent = l; b.onclick = () => {
+    talkLog.push(v); sc.hidden = true;
+    if (v === "easy") { gap = Math.max(.85, gap - .15); hint2("下一回合灯笼来得快一点。"); }
+    else if (v === "hard") { gap = Math.min(2.0, gap + .3); hint2("下一回合慢一点，出拳轻一点也算。"); }
+    else hint2("刚刚好，就是这个强度。");
+    next(); }; $("tacts").appendChild(b); });
+  const stop = document.createElement("button"); stop.className = "btn ghost"; stop.textContent = "今天就打到这里"; stop.onclick = () => { sc.hidden = true; finish(); }; $("tacts").appendChild(stop);
+}
+let hintMsg = ""; function hint2(s) { hintMsg = s; }
+const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h || hintMsg; hintMsg = ""; };
+function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
+
+function tick(dt, now) {
+  if (!step) return;
+  if (ph === "timed") {
+    t += dt; if (step.k !== "warm" && step.k !== "cool" && step.k !== "recover") return;
+    if (step.k !== "warm") activeSec += step.k === "recover" ? dt : 0;
+    let ci = -1; (step.cues || []).forEach((c, k) => { if (t >= c[0]) ci = k; });
+    if (ci !== cueI && ci >= 0) { cueI = ci; $("msg").textContent = step.cues[ci][1]; S.say(step.cues[ci][1]); }
+    const left = Math.ceil(step.dur - t); $("tag").textContent = `${{ warm: "热身", cool: "放松", recover: "缓一缓" }[step.k]} · ${Math.max(0, left)} 秒`;
+    if (t >= step.dur && S.voiceIdle()) next();
+    return;
+  }
+  if (ph !== "round") return;
+  t += dt; activeSec += dt;
+  if (useCam && !visible(now)) { $("hint").textContent = "看不到你的肩膀，退后一点。口令照常，灯笼也会自己亮"; }
+  // spawn on the beat: combos come in as a queue
+  spawnT -= dt;
+  if (spawnT <= 0 && t < step.dur - 1) {
+    if (!queue.length) queue = [...COMBOS[Math.floor(Math.random() * (inten === "light" ? 3 : COMBOS.length))]];
+    spawn(queue.shift(), now); spawnT = queue.length ? gap * .8 : gap * 1.5;
+  }
+  hitTest(now);
+  // no camera: a lantern lights itself on the beat after it's called (she punches along)
+  lanterns.forEach((l) => {
+    if (!useCam && l.state === "live" && now - l.born > 550) light(l, l.gold, now);
+    if (l.state === "live" && now - l.born > l.life) l.state = "gone";
+  });
+  lanterns = lanterns.filter((l) => l.state !== "gone" && !(l.state === "lit" && now - l.litAt > 600));
+  const left = Math.ceil(step.dur - t); $("tag").textContent = `第 ${step.r + 1} 回合 · ${Math.max(0, left)} 秒 · 亮了 ${roundLit}`;
+  if (left === 10 && !step.said10) { step.said10 = true; S.say("还有十秒！"); }
+  if (t >= step.dur) endRound();
+}
+
+// ---------- drawing ----------
+function draw(now) {
+  g.clearRect(0, 0, W, H);
+  if (!useCam || ph === "intro") { const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#0d1630"); sky.addColorStop(1, "#2a2440"); g.fillStyle = sky; g.fillRect(0, 0, W, H); }
+  // the string of lanterns already lit tonight, along the top
+  const n = Math.min(lit, 40); for (let i = 0; i < n; i++) { const x = 20 + (i % 20) * ((W - 40) / 19), y = 58 + Math.floor(i / 20) * 18 + Math.sin(i * .7) * 4; g.fillStyle = "rgba(255,200,120,.25)"; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = i < golds ? "#ffe27a" : colorPick; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+  lanterns.forEach((l) => {
+    const age = (now - l.born) / 1000, bob = Math.sin(age * 4) * 4, a = l.state === "lit" ? 1 - (now - l.litAt) / 600 : clamp(age * 4, 0, 1);
+    g.save(); g.globalAlpha = clamp(a, 0, 1); g.translate(l.x, l.y + bob);
+    const R = 30, on = l.state === "lit" || l.state === "pending";
+    if (on) { g.fillStyle = l.goldLit || l.state === "pending" ? "rgba(255,226,122,.45)" : "rgba(255,160,90,.4)"; g.beginPath(); g.arc(0, 0, R * 1.8, 0, 7); g.fill(); }
+    g.fillStyle = l.gold ? (on ? "#ffe27a" : "#c9a43a") : on ? colorPick : "#7a4a3a"; g.beginPath(); g.ellipse(0, 0, R * .8, R, 0, 0, 7); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.3)"; g.lineWidth = 2; for (const k of [-.4, 0, .4]) { g.beginPath(); g.ellipse(0, 0, R * .8 * Math.abs(k) + 2, R, 0, 0, 7); g.stroke(); }
+    g.fillStyle = "#3a2a20"; g.fillRect(-10, -R - 6, 20, 6); g.fillRect(-10, R, 20, 6);
+    // remaining-time ring for a live lantern
+    if (l.state === "live") { g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, R + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - (now - l.born) / l.life)); g.stroke(); }
+    if (l.state === "pending") { g.fillStyle = "#fff"; g.font = "15px sans-serif"; g.textAlign = "center"; g.fillText("收回下巴！", 0, R + 26); }
+    g.restore();
+  });
+  sparks.forEach((s) => { s.t += 1 / 60; s.x += s.vx / 60; s.y += s.vy / 60; s.vy += 400 / 60; g.globalAlpha = clamp(1 - s.t / .7, 0, 1); g.fillStyle = s.c; g.fillRect(s.x - 2, s.y - 2, 4, 4); }); g.globalAlpha = 1;
+  sparks = sparks.filter((s) => s.t < .7);
+  if (useCam && ph === "round") body.wr.forEach((w) => { if (!w) return; g.fillStyle = "rgba(159,240,207,.85)"; g.beginPath(); g.arc(w.x, w.y, 12, 0, 7); g.fill(); });
+}
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(.1, (now - lastT) / 1000); lastT = now; if (running && !paused) { track(now); tick(testMode ? dt * (window.__speed || 1) : dt, now); } draw(now); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- finish ----------
+function finish() {
+  if (ended) return; ended = true; running = false; S.stopVoice(); stopCamera(); ph = "end";
+  $("pauseScreen").hidden = true; $("talk").hidden = true;
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000)), boxMin = Math.round(activeSec / 60 * 10) / 10, rounds = talkLog.length;
+  if (activeSec >= 30) S.appendLog({ id: "cb" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-boxing", source: "confirmed", minutes: mins, cardio: { activeMinutes: boxMin, rounds, talk: talkLog }, moves: [] });
+  const feel = talkLog.length ? { easy: "偏轻松", ok: "中等强度，正好", hard: "偏吃力" }[talkLog[talkLog.length - 1]] : "";
+  $("end").hidden = false;
+  $("end").innerHTML = `<h2>${lit ? "码头的灯会亮起来了" : "今天先到这里"}</h2>
+    <div class="story"><b>莫斯</b>${lit ? `一共点亮 ${lit} 盏灯笼${golds ? `，其中 ${golds} 盏金的` : ""}。整条码头都是暖的。` : "灯笼不急，下次再来点。"}</div>
+    <div class="box"><b>今日身体收获</b><br>有氧拳击：约 ${boxMin} 分钟在动（含回合间小步踏）· 练到心肺、肩膀、手臂、核心${feel ? `<br>最后一回合：${feel}` : ""}<br><span class="note">本次约 ${mins} 分钟（含热身和放松）。每周的有氧目标是累计 150 分钟中等强度，这次算进去了。</span></div>
+    ${talkLog.length ? `<div class="box"><b>下次会怎样</b><br>${talkLog[talkLog.length - 1] === "easy" ? "下次灯笼会来得快一点。" : talkLog[talkLog.length - 1] === "hard" ? "下次先慢一点。" : "保持这个节奏。"}</div>` : ""}
+    <a class="btn" href="../">回训练小屋</a>`;
+  const last = talkLog[talkLog.length - 1]; if (last) { const L = S.store.get("boxingLevel", { gap: GAP.normal }); L.gap = clamp(gap + (last === "easy" ? -.05 : 0), .85, 2); S.store.set("boxingLevel", L); }
+}
+
+// ---------- controls ----------
+async function begin(cam) {
+  if (cam) { const ok = testMode || (await openCamera()); if (!ok) { cam = false; alert("摄像头没打开，先跟着口令打。"); } }
+  useCam = cam; const saved = S.store.get("boxingLevel", null);
+  gap = inten === "normal" && saved ? saved.gap : GAP[inten];
+  buildPlan(); $("intro").hidden = true; running = true; startedAt = Date.now(); startStep(0);
+}
+$("camBtn").onclick = () => begin(true); $("voiceBtn").onclick = () => begin(false);
+$("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
+function pause() { if (!running || paused || ended) return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now(); lanterns = []; queue = []; spawnT = 1; };
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false; finish(); };
+window.__bx = { get ph() { return ph; }, get lit() { return lit; }, get golds() { return golds; }, get step() { return step && step.k; }, get gap() { return gap; }, lanterns: () => lanterns };
+</script>
+</body>
+</html>
