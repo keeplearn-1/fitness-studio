@@ -113,7 +113,7 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.9f";
+  const VERSION = "v12.9g";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
