@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>跟练视频</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; min-height:100%; }
+  body { background:radial-gradient(circle at 50% 0%, #4a3a6a, #1d1638 70%); color:var(--cream); font-family:var(--font); -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  .wrap { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 28px); }
+  h1 { font-size:26px; color:var(--gold); margin:4px 0; text-align:center; }
+  .note { font-size:13px; opacity:.78; line-height:1.55; }
+  .card { display:block; width:100%; text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; color:var(--cream); font-family:inherit; font-size:15px; line-height:1.5; }
+  .card b { font-size:16px; } .card span { display:block; font-size:13px; opacity:.75; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-left:6px; color:var(--mint); }
+  .player { position:relative; width:100%; aspect-ratio:16/9; background:#000; border-radius:14px; overflow:hidden; margin:10px 0; }
+  .player iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .btn { display:block; width:100%; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:17px; font-weight:700; padding:12px 20px; font-family:inherit; margin-top:10px; text-decoration:none; text-align:center; }
+  .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
+  input { width:100%; background:rgba(255,255,255,.08); border:1px solid var(--line); border-radius:12px; color:var(--cream); padding:10px; font-size:15px; font-family:inherit; margin-top:6px; }
+  .box { background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; }
+  .x { float:right; background:none; border:none; color:var(--cream); opacity:.6; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="list">
+    <h1>跟练视频</h1>
+    <p class="note" style="text-align:center">博主的短视频，几分钟一首。点开就能跟，不用换衣服清场地。跟完点一下"跟完了"就记下来。</p>
+    <div id="items"></div>
+    <div class="box">
+      <b>加一个视频</b>
+      <input id="newUrl" placeholder="粘贴 YouTube 链接">
+      <input id="newName" placeholder="给它起个名字（比如：某某的拉伸操）">
+      <button class="btn ghost" id="addBtn">加进来</button>
+    </div>
+    <a class="btn ghost" href="../">回训练小屋</a>
+  </div>
+  <div id="play" hidden>
+    <h1 id="pTitle"></h1>
+    <p class="note" id="pSub" style="text-align:center"></p>
+    <div class="player"><div id="yt"></div></div>
+    <p class="note" id="pTime">还没开始</p>
+    <button class="btn" id="doneBtn">跟完了</button>
+    <button class="btn ghost" id="backBtn">换一个</button>
+    <div id="chainBox"></div>
+  </div>
+  <div id="done" hidden>
+    <h1>跟完啦</h1>
+    <div class="box" id="doneSum"></div>
+    <div id="chainBox2"></div>
+    <button class="btn ghost" id="againBtn">再跟一个</button>
+    <a class="btn ghost" href="../">回训练小屋</a>
+  </div>
+</div>
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id);
+// official uploads from 刘畊宏's YouTube channel (embedded, never copied)
+const BUILTIN = [
+  { id: "kRXgrzPyGFg", name: "《爱的飞行日记》暖身操", who: "刘畊宏", tag: "暖身", kind: "warm" },
+  { id: "zZBuOIveCuw", name: "《公公偏头痛》肩颈操", who: "刘畊宏", tag: "肩颈" },
+  { id: "ieQsEkios0k", name: "《Mojito》踢腿操", who: "刘畊宏", tag: "腿" },
+  { id: "6hfpyr4hZTA", name: "《爷爷泡的茶》慢节奏毽子操", who: "刘畊宏", tag: "慢节奏" },
+  { id: "mCatHWwma34", name: "《乌克丽丽》慢节奏女神操", who: "刘畊宏", tag: "上肢" },
+];
+const ytId = (u) => { const m = String(u).match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; };
+const mine = () => S.store.get("myVideos", []);
+const played = () => S.store.get("videoPlays", {});
+function render() {
+  $("items").innerHTML = "";
+  [...BUILTIN, ...mine().map((v) => ({ ...v, custom: true }))].forEach((v) => {
+    const b = document.createElement("button"); b.className = "card"; const n = played()[v.id] || 0;
+    b.innerHTML = `<b>${v.name}</b><span class="tag">${v.tag || "我加的"}</span><span>${v.who || ""}${n ? ` · 跟过 ${n} 次` : ""}</span>`;
+    b.onclick = () => open(v);
+    if (v.custom) { const x = document.createElement("button"); x.className = "x"; x.textContent = "删掉"; x.onclick = (e) => { e.stopPropagation(); S.store.set("myVideos", mine().filter((m) => m.id !== v.id)); render(); }; b.prepend(x); }
+    $("items").appendChild(b);
+  });
+}
+$("addBtn").onclick = () => {
+  const id = ytId($("newUrl").value.trim()); if (!id) { alert("没认出这是 YouTube 链接，再检查一下？"); return; }
+  const list = mine(); if (!list.some((v) => v.id === id)) list.push({ id, name: $("newName").value.trim() || "我加的视频", tag: "我加的" });
+  S.store.set("myVideos", list); $("newUrl").value = ""; $("newName").value = ""; render();
+};
+
+// ---------- player: time only counts while the video is actually playing ----------
+let cur = null, player = null, playSec = 0, playingSince = 0, startedAt = 0, apiReady = false, wantOpen = null;
+window.onYouTubeIframeAPIReady = () => { apiReady = true; if (wantOpen) { const v = wantOpen; wantOpen = null; open(v); } };
+(function () { const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s); })();
+const tick = () => { if (playingSince) { playSec += (Date.now() - playingSince) / 1000; playingSince = Date.now(); } };
+setInterval(() => { tick(); if (cur) $("pTime").textContent = playSec > 5 ? `已经跟了约 ${Math.round(playSec / 60 * 10) / 10} 分钟` : "点播放开始跟"; }, 1000);
+function open(v) {
+  if (!apiReady) { wantOpen = v; $("list").hidden = true; $("play").hidden = false; $("pTitle").textContent = v.name; $("pTime").textContent = "正在加载播放器…"; return; }
+  cur = v; playSec = 0; playingSince = 0; startedAt = Date.now();
+  $("list").hidden = true; $("done").hidden = true; $("play").hidden = false; $("pTitle").textContent = v.name; $("pSub").textContent = (v.who ? v.who + " · " : "") + "跟不上就原地踏步，量力而行";
+  $("yt").outerHTML = '<div id="yt"></div>';
+  player = new YT.Player("yt", { videoId: v.id, host: "https://www.youtube-nocookie.com", playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+    events: { onStateChange: (e) => { tick(); playingSince = e.data === 1 ? Date.now() : 0; if (e.data === 0) finish(); } } });
+}
+function finish() {
+  if (!cur) return; tick(); playingSince = 0; const v = cur; cur = null; try { player && player.stopVideo(); } catch {}
+  const mins = Math.round(playSec / 6) / 10;
+  if (playSec >= 30) {
+    S.appendLog({ id: "vd" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-video", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: mins, video: v.id, name: v.name }, moves: [] });
+    const p = played(); p[v.id] = (p[v.id] || 0) + 1; S.store.set("videoPlays", p);
+  }
+  $("play").hidden = true; $("done").hidden = false;
+  $("doneSum").innerHTML = playSec >= 30 ? `<b>${v.name}</b><br>跟了约 ${mins} 分钟，记下来了。` : "这次不到半分钟，就不记了。";
+  $("chainBox2").innerHTML = ""; S.chain.renderNext($("chainBox2"), "videos");
+}
+$("doneBtn").onclick = finish;
+$("backBtn").onclick = () => { tick(); playingSince = 0; cur = null; try { player && player.stopVideo(); } catch {} $("play").hidden = true; $("list").hidden = false; render(); };
+$("againBtn").onclick = () => { $("done").hidden = true; $("list").hidden = false; render(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) { tick(); } });
+render();
+</script>
+</body>
+</html>
