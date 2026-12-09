@@ -94,6 +94,7 @@ $("editCtx").onclick = (e) => { e.preventDefault(); openForm(); };
 const COURSES = [
   { id: "full", href: "full-body/", name: "全身 · 基础课", time: "5 / 10 / 20 分钟可选", what: "蹲、髋铰链、单腿、推、拉、核心，六类都练到", where: "按今天的情况自动换动作", min: 5 },
   { id: "play", href: "play/", name: "试玩 · 吊木板（新玩法小样）", time: "3–4 分钟", what: "深蹲 2 组：你蹲，吊车钩子就下去", where: "最好开摄像头，退后两三步", min: 3 },
+  { id: "play-push", href: "play-push/", name: "试玩 · 敲钉子（扶墙推）", time: "约 3 分钟", what: "扶墙推 2 组：每推一下敲一颗钉子", where: "需要一面墙；跟声音做，摄像头可选", min: 3, need: ["wall"] },
   { id: "a", href: "../morning-delivery/", name: "训练 A · 腿和推（晨间配送）", time: "8–12 分钟", what: "深蹲或坐站、扶墙推", where: "需要一面墙；可开摄像头", min: 8, need: ["wall"] },
   { id: "office", href: "../office-quick/", name: "微型 · 办公室急件", time: "2–3 分钟", what: "坐站、扶桌推、提踵、夹背", where: "需要椅子和桌子；不用摄像头", min: 2, need: ["chair", "desk"] },
   { id: "lower", name: "下半身 + 核心", time: "12–15 分钟", what: "建设中", soon: true },
@@ -101,7 +102,7 @@ const COURSES = [
 ];
 function recommend() {
   const w = S.weekSets(), total = Object.values(w).reduce((a, b) => a + b, 0);
-  const todayStrong = S.log().some((e) => e.at && new Date(e.at).toDateString() === new Date().toDateString() && (e.activity === "cottage-full" || e.activity === "morning-delivery" || e.activity === "cottage-play-squat"));
+  const todayStrong = S.log().some((e) => e.at && new Date(e.at).toDateString() === new Date().toDateString() && (e.activity === "cottage-full" || e.activity === "morning-delivery" || e.activity === "cottage-play-squat" || e.activity === "cottage-play-push"));
   if (ctx.body === "gentle") return { id: "office", why: "今天想轻一点：做个两三分钟的就很好，或者直接休息，也完全可以。", soft: true };
   if (todayStrong) return { id: "office", why: "今天已经练过一节力量课了。想再动一动的话，做个轻的就好。" };
   if (ctx.minutes <= 3) return { id: "office", why: "时间不多，两三分钟的急件刚好。" };

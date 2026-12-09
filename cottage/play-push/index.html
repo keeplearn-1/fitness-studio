@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>试玩 · 敲钉子</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#1a2c26; color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  video { position:fixed; right:10px; top:calc(env(safe-area-inset-top,0px) + 58px); width:96px; height:128px; object-fit:cover; transform:scaleX(-1); border-radius:12px; border:2px solid var(--line); z-index:2; }
+  .hud { position:fixed; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; display:flex; justify-content:space-between; align-items:center; z-index:3; }
+  .tag { background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .icon { background:rgba(0,0,0,.35); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:42px; height:42px; font-size:16px; margin-left:6px; }
+  .bottom { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 16px); z-index:3; text-align:center; background:linear-gradient(transparent, rgba(10,20,18,.85) 30%); }
+  .msg { font-size:18px; line-height:1.5; min-height:1.5em; margin:0 0 6px; }
+  .note { font-size:13px; opacity:.8; line-height:1.55; margin:4px 0; }
+  .btn { display:block; width:100%; max-width:420px; margin:8px auto 0; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:17px; font-weight:700; padding:12px 18px; font-family:inherit; text-decoration:none; }
+  .btn.ghost { background:rgba(0,0,0,.3); color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 16px; }
+  .screen { position:fixed; inset:0; background:rgba(10,20,18,.92); z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; overflow:auto; }
+  .screen h1, .screen h2 { color:var(--gold); margin:6px 0; }
+  .story { font-size:15px; line-height:1.6; background:rgba(255,248,236,.95); color:#2d3a3a; border-radius:14px; padding:9px 13px; text-align:left; margin:8px 0; max-width:420px; }
+  .story b { color:#9a6a12; font-size:13px; display:block; }
+  .box { text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:8px 0; font-size:15px; line-height:1.7; max-width:420px; width:100%; }
+  .choices { display:flex; gap:10px; justify-content:center; margin:8px 0; }
+  .choices button { background:#fffaf0; border:3px solid transparent; border-radius:14px; padding:8px; width:96px; color:#3b2f22; font-family:inherit; font-size:14px; }
+  .choices button.on { border-color:var(--gold); }
+  .choices span { font-size:30px; display:block; }
+  .stepper { display:flex; align-items:center; justify-content:center; gap:18px; margin:8px 0; }
+  .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
+  .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<video id="vid" playsinline muted hidden></video>
+<div class="hud"><span class="tag" id="tag">敲钉子</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+<div class="bottom"><p class="msg" id="msg"></p><p class="note" id="hint"></p><div id="acts"></div></div>
+
+<div class="screen" id="intro">
+  <h1>试玩 · 敲钉子</h1>
+  <div class="story"><b>莫斯</b>墙立起来了，木板还得钉牢。你每推一下墙，锤子就敲一下钉子。</div>
+  <div class="box"><b>怎么做</b><br>离墙一臂远，手按在肩膀高度。弯手肘让胸口靠近墙，再推回来。身体从头到脚一条直线，不塌腰。</div>
+  <div class="box"><b>怎么玩</b><br>· 每推回来一次，锤子敲一下，钉子进去一截<br>· 听到「<b>慢动作</b>」：数 4 下慢慢靠近墙，这一颗会变成金钉子<br>· 推得太猛钉子会敲弯（弯了也算，就是丑一点）</div>
+  <p class="note" id="planNote"></p>
+  <button class="btn" id="voiceBtn">跟着声音做（推荐）</button>
+  <button class="btn ghost" id="camBtn">试试摄像头（手机放在身体侧面）</button>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div>
+<div class="screen" id="camTip" hidden>
+  <h2>手机放侧面</h2>
+  <div class="box">把手机立在你身体侧边一两步远，镜头要拍到你的头、肩膀和手。镜头不太好认这个动作，认不出来也没关系，会自动换成跟声音做。</div>
+  <button class="btn" id="camGo">放好了，开始</button><button class="btn ghost" id="camBack">算了，跟声音做</button>
+</div>
+<div class="screen" id="load" hidden><h2 id="loadText">正在叫醒摄像头…</h2></div>
+<div class="screen" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
+<div class="screen" id="rest" hidden></div>
+<div class="screen" id="end" hidden></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const testMode = new URLSearchParams(location.search).has("test");
+const cv = $("g"), g = cv.getContext("2d"); let W = 0, H = 0;
+function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", resize); resize();
+
+const LV = S.levelOf("push"), REPS = clamp(LV.reps || 8, 6, 12), SETS = 2;
+const SLOW = new Set([2, 5, 8, 10].filter((k) => k < REPS)); // 0-based reps announced as 慢动作 (voice mode)
+$("planNote").textContent = `今天：${SETS} 组，每组 ${REPS} 颗钉子（按你的推的档位）。大约 3 分钟。`;
+
+let ac = null; function tone(f, d, type = "sine", v = .08) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+const sfx = { tap: () => { tone(1200, .05, "square", .07); setTimeout(() => tone(700, .08, "square", .05), 40); }, gold: () => { tone(988, .15); setTimeout(() => tone(1319, .22), 110); }, bend: () => tone(160, .3, "sawtooth", .04) };
+
+// ---------- camera (side view): distance from nose to hands, in torso lengths. Smaller = closer to the wall ----------
+const video = $("vid"); let landmarker = null, stream = null, lastVT = -1, useCam = false;
+const body = { r: null, seen: -1e9 };
+async function openCamera() {
+  $("load").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); video.srcObject = stream; await video.play(); }
+  catch { $("load").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…（第一次会慢一点）";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  } catch (e) { console.error(e); stopCamera(); $("load").hidden = true; return false; }
+  $("load").hidden = true; video.hidden = false; return true;
+}
+function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; }
+function track(now) {
+  if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const P = (i) => (lm[i] && (lm[i].visibility ?? 1) > .4 ? lm[i] : null), avg = (a) => { a = a.filter(Boolean); return a.length ? { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length } : null; };
+  const nose = P(0), wr = avg([P(15), P(16)]), sh = avg([P(11), P(12)]), hip = avg([P(23), P(24)]);
+  if (!nose || !wr || !sh || !hip) return;
+  const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y); if (torso < .05) return;
+  const raw = Math.hypot(nose.x - wr.x, nose.y - wr.y) / torso;
+  body.r = now - body.seen < 500 && body.r != null ? lerp(body.r, raw, .5) : raw; body.seen = now;
+}
+const visible = (now) => (testMode ? window.__p != null : body.r != null && now - body.seen < 800);
+let calib = null;
+const closeness = () => (testMode ? window.__p || 0 : calib ? clamp((calib - body.r) / (calib * .4), 0, 1) : 0);
+
+// ---------- state ----------
+let ph = "intro", set = 0, reps = 0, arm = 0, prevArm = 0, inPush = false, pushStart = 0, nails = [], strike = 0, gold = 0, bent = 0, paused = false, running = false, startedAt = 0, beat = null, calT = 0, camLostT = 0, results = [], charm = null, cur = null, endingNow = false, restTimer = null;
+const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
+function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
+
+function startSet() {
+  reps = 0; inPush = false; cur = null; calT = 0;
+  $("tag").textContent = `第 ${set + 1} 组 · 0 / ${REPS}`;
+  if (useCam) { ph = "calib"; msg("手臂伸直按在墙上，别动一下…", "正在记住你手臂伸直的样子"); S.say("手臂伸直，按在墙上，别动一下。"); }
+  else { ph = "beatwait"; msg("跟着声音：靠近……推", "靠近墙 2 秒，推回来 1 秒"); S.say(set === 0 ? "手按墙，跟着我的声音。" : "第二组。"); }
+  acts([["这组做完了", () => endSet()]]);
+}
+function toVoice(why) { useCam = false; stopCamera(); ph = "beatwait"; msg(why, "接下来跟着声音做，数已经记着"); S.say("看不太清，改成跟着声音。"); }
+
+function onStrike(slowMs, fastBack) {
+  const isGold = slowMs >= 1500 || (cur && cur.slow), isBent = fastBack && !isGold;
+  nails.push({ gold: isGold, bent: isBent, set, t: 0 }); strike = 1; reps++;
+  if (isGold) { gold++; sfx.gold(); } else if (isBent) { bent++; sfx.bend(); } else sfx.tap();
+  $("tag").textContent = `第 ${set + 1} 组 · ${reps} / ${REPS}`;
+  S.say(isGold ? `${reps}，金钉子！` : isBent ? `${reps}，敲弯了` : String(reps), true);
+  msg(isGold ? "慢慢靠近的，金钉子！" : isBent ? "推得太猛，钉子弯了。下一下推慢点。" : "", "");
+  if (reps >= REPS) setTimeout(() => endSet(), 700);
+}
+
+function tick(dt, now) {
+  if (ph === "calib") {
+    if (visible(now)) { calT += dt; camLostT = 0; if (calT > 1.2) { calib = testMode ? 1 : body.r; ph = "cam"; S.say("好，开始。慢慢靠近墙。"); msg("慢慢靠近墙，再推回来", "数 2 下靠近，钉子会变成金的"); } }
+    else { calT = 0; camLostT += dt; msg("还没认出你，调一下手机位置", "要拍到头、肩膀和手"); if (camLostT > 12) toVoice("镜头一直认不出来"); }
+    return;
+  }
+  if (ph === "cam") {
+    if (!visible(now)) { camLostT += dt; if (camLostT > 1.5) inPush = false; if (camLostT > 6) toVoice("镜头看不到你了"); return; }
+    camLostT = 0;
+    const c = closeness(); prevArm = arm; arm = lerp(arm, c, .4);
+    const v = (arm - prevArm) / Math.max(dt, .001);
+    if (!inPush && arm > .12 && !pushStart) pushStart = now;
+    if (!inPush && arm > .55) { inPush = true; cur = { peak: arm, peakAt: now, maxBack: 0 }; }
+    if (inPush) { if (arm > cur.peak) { cur.peak = arm; cur.peakAt = now; } cur.maxBack = Math.max(cur.maxBack, -v); }
+    if (inPush && arm < .2) { inPush = false; onStrike(cur.peakAt - pushStart >= 1200 ? 1500 : 0, cur.maxBack > 3.4); pushStart = 0; cur = null; }
+    if (!inPush && arm < .08) pushStart = 0;
+    return;
+  }
+  if (ph === "beatwait") { if (S.voiceIdle()) { ph = "beat"; beat = { t: 0, k: -1, rep: reps, start: 0 }; } return; }
+  if (ph === "beat") {
+    if (reps >= REPS) return;
+    const slow = SLOW.has(reps);
+    const down = slow ? 4 : 2, per = down + 1;
+    beat.t += dt; const p = beat.t - beat.start;
+    if (beat.k === -1) { beat.k = 0; cur = { slow }; if (slow) { S.say("慢动作！数 4 下，慢慢靠近", true); msg("慢动作！数 4 下慢慢靠近墙", "这一颗是金钉子"); } else S.say(reps === 0 ? "靠近" : `${reps + 1}，靠近`, true); }
+    if (p < down) arm = p / down; else arm = 1 - (p - down);
+    if (slow && beat.k === 0 && p >= 1) { beat.k = 1; S.say("2", true); } if (slow && beat.k === 1 && p >= 2) { beat.k = 2; S.say("3", true); } if (slow && beat.k === 2 && p >= 3) { beat.k = 3; S.say("4", true); }
+    if (p >= down && !beat.pushed) { beat.pushed = true; S.say("推", true); }
+    if (p >= per) { arm = 0; onStrike(0, false); beat.start = beat.t; beat.k = -1; beat.pushed = false; cur = null; }
+    return;
+  }
+}
+
+function endSet() {
+  if (ph === "confirm" || ph === "end") return;
+  ph = "confirm"; S.stopVoice(); let val = reps;
+  const sc = $("rest"); sc.hidden = false;
+  sc.innerHTML = `<h2>第 ${set + 1} 组：实际推了几个？</h2><p class="note">按你实际做的来。</p>
+    <div class="stepper"><button id="mm">−</button><b id="vv">${val}</b><button id="pp">＋</button></div><div id="cacts" style="width:100%"></div>`;
+  const ok = document.createElement("button"); ok.className = "btn"; const upd = () => { $("vv").textContent = val; ok.textContent = val > 0 ? `我做了 ${val} 个` : "0 个（不记）"; }; upd();
+  $("mm").onclick = () => { val = Math.max(0, val - 1); upd(); }; $("pp").onclick = () => { val = Math.min(30, val + 1); upd(); };
+  ok.onclick = () => afterConfirm(val > 0 ? { status: "counted", value: val } : null);
+  const ns = document.createElement("button"); ns.className = "btn ghost"; ns.textContent = "做了，但没数"; ns.onclick = () => afterConfirm({ status: "setOnly" });
+  $("cacts").append(ok, ns);
+}
+function afterConfirm(r) { if (r) results.push(r); if (set === 0 && !endingNow) return restScreen(); finish(); }
+function restScreen() {
+  ph = "rest"; let left = 30; const sc = $("rest");
+  sc.innerHTML = `<h2>一排钉子钉好了</h2><div class="story"><b>莫斯</b>歇口气。门边要挂个小东西，你挑一个？</div>
+    <div class="choices"><button data-v="bell"><span>🔔</span>铃铛</button><button data-v="chime"><span>🎐</span>风铃</button><button data-v="fish"><span>🐟</span>小鱼干</button></div>
+    <p class="note">休息 <b id="rn">30</b> 秒，想多歇就多歇。</p><div id="racts" style="width:100%"></div>`;
+  sc.querySelectorAll(".choices button").forEach((b) => (b.onclick = () => { charm = b.dataset.v; sc.querySelectorAll(".choices button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  const go = document.createElement("button"); go.className = "btn"; go.textContent = "歇好了，钉第二排"; go.onclick = () => { sc.hidden = true; set = 1; startSet(); };
+  const one = document.createElement("button"); one.className = "btn ghost"; one.textContent = "今天就一组吧"; one.onclick = () => finish();
+  $("racts").append(go, one);
+  restTimer = setInterval(() => { if (paused) return; left--; const el = $("rn"); if (el) el.textContent = Math.max(0, left); if (left === 0) S.say("休息够了，想多歇就多歇。"); if (ph !== "rest") clearInterval(restTimer); }, 1000);
+}
+function finish() {
+  if (ph === "end") return; ph = "end"; running = false; S.stopVoice(); stopCamera(); clearInterval(restTimer);
+  $("rest").hidden = true; $("pauseScreen").hidden = true;
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  if (results.length) S.appendLog({ id: "cn" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-play-push", source: "confirmed", minutes: mins,
+    moves: [{ pattern: "push", move: "wallpush", sets: results.length, reps: results.every((r) => r.status === "counted") ? results.reduce((a, r) => a + r.value, 0) : null, unit: "reps" }] });
+  const C = { bell: "铃铛", chime: "风铃", fish: "小鱼干" };
+  $("end").hidden = false;
+  $("end").innerHTML = `<h2>${results.length ? "木板钉牢了" : "今天先到这里"}</h2><canvas id="endc" width="300" height="200" style="width:300px;height:200px"></canvas>
+    <div class="story"><b>莫斯</b>${gold ? `${gold} 颗金钉子，闪闪的。` : "下次听到「慢动作」，就能敲出金钉子。"}${bent ? ` ${bent} 颗弯的，我留着当纪念。` : ""}${charm ? ` 门边挂上了${C[charm]}。` : ""}</div>
+    <div class="box"><b>今日身体收获</b><br>扶墙推：${results.map((r) => (r.status === "counted" ? r.value + " 个" : "做了没数")).join(" + ") || "没有记下"} · 练到胸、肩膀前侧、手臂后侧<br><span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
+    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p><a class="btn" href="../">回训练小屋</a>`;
+  const c = $("endc").getContext("2d"); drawWall(c, 300, 200, true);
+}
+
+// ---------- drawing ----------
+function drawWall(c, w, h, final) {
+  c.fillStyle = "#6b8f6a"; c.fillRect(0, h * .78, w, h * .22);
+  const bw = Math.min(w * .78, 340), bx = (w - bw) / 2, by = h * .2, bh = h * .58, rows = SETS;
+  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#c79b6a" : "#b88a5a"; c.fillRect(bx, by + i * bh / 8, bw, bh / 8 - 2); }
+  c.fillStyle = "#7a5233"; c.fillRect(bx + bw * .42, by + bh * .45, bw * .16, bh * .55);
+  if (charm) { c.font = `${Math.round(bh * .12)}px sans-serif`; c.fillText({ bell: "🔔", chime: "🎐", fish: "🐟" }[charm], bx + bw * .6, by + bh * .55); }
+  const slots = REPS, rowY = (s) => by + bh * (s === 0 ? .18 : .32);
+  nails.forEach((n, i) => {
+    const s = n.set, k = nails.filter((m, j) => j < i && m.set === s).length, x = bx + 16 + (bw - 32) * (k + .5) / slots, y = rowY(s);
+    c.save(); c.translate(x, y); if (n.bent) c.rotate(.6);
+    c.fillStyle = n.gold ? "#ffd24a" : "#6d6d6d"; c.beginPath(); c.arc(0, 0, n.gold ? 6 : 5, 0, 7); c.fill();
+    if (n.gold && final) { c.fillStyle = "rgba(255,217,122,.35)"; c.beginPath(); c.arc(0, 0, 11, 0, 7); c.fill(); }
+    if (n.bent) { c.strokeStyle = "#6d6d6d"; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(7, -5); c.stroke(); }
+    c.restore();
+  });
+  return { bx, bw, by, bh, rowY, slots };
+}
+function draw(now) {
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#9fd3e8"); sky.addColorStop(1, "#f5e6c8"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const L = drawWall(g, W, H, false);
+  // the next nail and the hammer: arm 0 = hammer up, 1 = hammer pulled all the way back; strike when she pushes away
+  const k = nails.filter((n) => n.set === set).length;
+  if (ph !== "intro" && ph !== "end" && k < REPS) {
+    const x = L.bx + 16 + (L.bw - 32) * (k + .5) / L.slots, y = L.rowY(set);
+    g.fillStyle = cur && cur.slow ? "#ffd24a" : "#9a9a9a"; g.fillRect(x - 2, y - 14, 4, 14); g.beginPath(); g.arc(x, y - 14, 5, 0, 7); g.fill();
+    const ang = -.2 - arm * 1.2 + strike * .9;
+    g.save(); g.translate(x + 60, y + 10); g.rotate(ang);
+    g.fillStyle = "#8a5a33"; g.fillRect(-4, -70, 8, 70); g.fillStyle = "#555"; g.fillRect(-18, -84, 36, 18); g.restore();
+  }
+  strike = Math.max(0, strike - .08);
+  // closeness gauge
+  g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(8, H * .2, 10, H * .5); g.fillStyle = "#9ff0cf"; g.fillRect(8, H * .2, 10, H * .5 * arm);
+  g.font = "26px sans-serif"; g.fillText("🐢", L.bx + L.bw - 30, H * .78 - 4);
+}
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(.1, (now - lastT) / 1000); lastT = now; if (running && !paused) { track(now); tick(testMode ? dt * (window.__speed || 1) : dt, now); } draw(now); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+async function begin(cam) {
+  if (cam) { const ok = testMode || (await openCamera()); if (!ok) { cam = false; } }
+  useCam = cam; $("intro").hidden = true; $("camTip").hidden = true; running = true; startedAt = Date.now(); startSet();
+  if (!cam && arguments[1]) msg("摄像头没打开，跟着声音做", "");
+}
+$("voiceBtn").onclick = () => begin(false);
+$("camBtn").onclick = () => { $("intro").hidden = true; $("camTip").hidden = false; };
+$("camGo").onclick = () => begin(true, true); $("camBack").onclick = () => begin(false);
+$("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
+function pause() { if (!running || paused || ph === "end") return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now(); if (ph === "beat") { ph = "beatwait"; arm = 0; } if (ph === "cam") { inPush = false; cur = null; pushStart = 0; } };
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false; endingNow = true; if (["cam", "beat", "beatwait", "calib"].includes(ph) && reps > 0) endSet(); else finish(); };
+window.__cn = { get ph() { return ph; }, get reps() { return reps; }, get gold() { return gold; }, get bent() { return bent; } };
+</script>
+</body>
+</html>
