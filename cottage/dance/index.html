@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>克里跳操房</title>
+<style>
+  :root { --paper:#fff8ec; --ink:#2b2a3f; --gold:#ffd86b; --mint:#8ff0c4; --line:rgba(255,224,138,.35); --panel:rgba(28,20,48,.86); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#1d1438; color:var(--paper); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  video { display:none; }
+  .hud { position:fixed; left:0; right:0; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; gap:8px; }
+  .pill { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .pill b { color:var(--gold); font-size:18px; }
+  .icon { background:var(--panel); border:1px solid var(--line); color:var(--paper); border-radius:999px; width:40px; height:40px; font-size:15px; margin-left:6px; }
+  .cue { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 60px); transform:translateX(-50%); z-index:3; text-align:center; pointer-events:none; }
+  .cue b { display:block; font-size:30px; color:var(--gold); text-shadow:0 3px 12px rgba(0,0,0,.5); }
+  .cue span { font-size:14px; opacity:.85; }
+  .chip { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); transform:translateX(-50%); z-index:3; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:7px 16px; font-size:14px; white-space:nowrap; }
+  .count { position:fixed; inset:0; z-index:4; display:grid; place-items:center; pointer-events:none; font-size:100px; font-weight:800; color:var(--gold); text-shadow:0 6px 30px rgba(0,0,0,.5); text-align:center; }
+  .toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 130px); transform:translateX(-50%); z-index:4; background:var(--paper); color:var(--ink); border-radius:14px; padding:9px 15px; font-size:15px; max-width:88vw; text-align:center; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .screen { position:fixed; inset:0; z-index:5; display:grid; place-items:center; padding:16px; overflow-y:auto; background:rgba(14,10,28,.6); }
+  .panel { width:min(430px,100%); background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:20px 18px; text-align:center; }
+  .panel h1 { margin:0 0 6px; font-size:28px; }
+  .panel p { margin:6px 0; line-height:1.6; font-size:15px; }
+  .moves { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; text-align:left; font-size:13.5px; }
+  .moves div { background:rgba(255,255,255,.06); border-radius:12px; padding:8px 10px; line-height:1.45; }
+  .moves b { font-size:16px; display:block; }
+  .tracks { display:flex; flex-direction:column; gap:8px; margin:10px 0; }
+  .tracks button { text-align:left; background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--paper); border-radius:14px; padding:10px 12px; font-family:inherit; font-size:15px; }
+  .tracks button.on { border-color:var(--gold); background:rgba(255,216,107,.14); }
+  .tracks button span { display:block; font-size:12.5px; opacity:.75; margin-top:2px; }
+  .tracks button[disabled] { opacity:.45; }
+  .row { display:flex; gap:8px; justify-content:center; }
+  .row button { flex:1; background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--paper); border-radius:14px; padding:9px; font-size:15px; font-family:inherit; }
+  .row button.on { background:linear-gradient(135deg,var(--gold),#ff9a7a); color:var(--ink); border-color:transparent; font-weight:700; }
+  .btn { display:block; width:100%; border:0; border-radius:999px; padding:12px 20px; font-size:17px; font-weight:700; background:linear-gradient(135deg,var(--gold),#ff9a7a); color:var(--ink); font-family:inherit; margin-top:10px; text-decoration:none; }
+  .btn.ghost { background:transparent; color:var(--paper); border:1px solid var(--line); font-weight:500; font-size:15px; }
+  .big { font-size:48px; font-weight:800; color:var(--gold); margin:4px 0; }
+  .record { color:var(--mint); font-weight:700; }
+  .tiny { font-size:12.5px; opacity:.75; }
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<video id="cam" playsinline muted></video>
+<div class="hud" id="hud" hidden><div class="pill"><b id="sect">热身</b></div><div class="pill">得分 <b id="score">0</b></div><div><button class="icon" id="muteBtn">♪</button><button class="icon" id="pauseBtn">⏸</button></div></div>
+<div class="cue" id="cue" hidden><b id="cueName"></b><span id="cueSub"></span></div>
+<div class="chip" id="chip" hidden></div>
+<div class="count" id="count" hidden></div>
+<div class="toast" id="toast"></div>
+
+<div class="screen" id="startScreen"><div class="panel">
+  <h1>克里跳操房</h1>
+  <p>脚下一直原地踏步，手跟着节拍做动作。不跳，镜头只要拍到上半身。</p>
+  <div class="tracks" id="tracks"></div>
+  <div class="moves" id="moveList"></div>
+  <p style="font-size:14px">动作到位、踩在拍子上就算；手不用碰到哪里，宁可慢也别甩。</p>
+  <p>时长</p><div class="row" id="lenRow"><button data-v="short">约 2 分半</button><button data-v="long">约 4 分钟</button></div>
+  <p>节奏：<b id="tempoName">中</b><br><input id="tempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
+  <p id="best" class="record"></p>
+  <button class="btn" id="camBtn">开摄像头开始</button>
+  <button class="btn ghost" id="voiceBtn">不开摄像头，跟口令跳</button>
+  <p class="tiny">穿运动鞋，别穿拖鞋或光袜子。手机立在前面，能拍到上半身和举高的手就行。</p>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div></div>
+<div class="screen" id="loadScreen" hidden><div class="panel"><p id="loadText">正在叫醒摄像头…</p></div></div>
+<div class="screen" id="pauseScreen" hidden><div class="panel">
+  <h1>暂停中</h1>
+  <p>节奏：<b id="pTempoName">中</b><br><input id="pTempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
+  <p class="tiny">改了从下一个八拍开始生效。</p>
+  <button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="quitBtn">结束这一首（记下分数）</button><a class="btn ghost" href="../">回训练小屋</a>
+</div></div>
+<div class="screen" id="endScreen" hidden><div class="panel">
+  <h1 id="endTitle">跳完啦</h1><div class="big" id="endScore">0</div><p id="endStats"></p><p id="endBest"></p><p id="endLine"></p>
+  <button class="btn" id="againBtn">再跳一遍</button><button class="btn ghost" id="pickBtn">换一首</button><div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a>
+</div></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id);
+const cv = $("g"), ctx = cv.getContext("2d"), video = $("cam"), FONT = getComputedStyle(document.body).fontFamily;
+let W = 0, H = 0; function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); } addEventListener("resize", resize); resize();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, pick = (a) => a[Math.floor(Math.random() * a.length)], rand = (a, b) => a + Math.random() * (b - a);
+const testMode = new URLSearchParams(location.search).has("test");
+
+// ---------- moves (upper body only; feet keep marching) ----------
+// lane: 0 = her left, 1 = middle, 2 = her right
+const MOVES = {
+  march: { name: "踏步摆臂", how: "原地踏步，手臂前后摆", col: "#8ff0c4", lane: 1, free: true },
+  clap: { name: "举手拍", how: "两手从身体两侧举过头顶，拍一下", col: "#ffd86b", lane: 1 },
+  pl: { name: "左拳", how: "左手往正前方出拳，手肘留点弯，收回下巴", col: "#ff7aa2", lane: 0 },
+  pr: { name: "右拳", how: "右手往正前方出拳，转一点腰，收回下巴", col: "#ff7aa2", lane: 2 },
+  open: { name: "手臂开合", how: "两手往两边打开到肩膀高度，再收回胸前", col: "#7fd6ff", lane: 1 },
+};
+// a track is a list of sections, each a number of eights; "every" = beats per move. Feet march the whole time.
+const TRACKS = [
+  { id: "t1", name: "第一首 · 拍手出拳", sub: "举手拍、左右拳、手臂开合", bpm: 120, key: [0, 3, 5, 7, 10],
+    intro: [{ m: "march", e: 2, say: "先踏步，跟上拍子" }, { m: "clap", e: 2, every: 2, say: "举手拍！" }],
+    body: [
+      { m: "pl,pr", e: 2, every: 1, say: "出拳！左右左右" },
+      { m: "march", e: 1, say: "踏步，缓一缓" },
+      { m: "open", e: 2, every: 2, say: "手臂打开！" },
+      { m: "pl,pr,clap", e: 2, every: [1, 1, 2], say: "左拳右拳，举手拍" },
+      { m: "pl,pr", e: 2, every: 1, say: "再快一点，出拳！" },
+      { m: "open,clap", e: 2, every: 2, say: "打开，拍手" },
+    ],
+    outro: [{ m: "march", e: 2, say: "慢慢踏步，呼吸" }, { m: "clap", e: 1, every: 4, say: "最后几下，慢慢拍" }] },
+];
+const SHOUTS = ["就是这样！", "核心收紧！", "汗水在为你鼓掌！", "跟上了，漂亮！", "手臂再打开一点！", "呼吸别憋着！", "你比刚才更稳了！", "最后冲一下！"];
+const TEMPO_STEPS = [0.82, 0.91, 1, 1.08, 1.17], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
+let tempoIdx = clamp(Number(S.store.get("danceTempo", 2)), 0, 4), lenSel = S.store.get("danceLen", "short"), track = TRACKS[0];
+const bestOf = () => (S.store.get("danceBest", {}))[track.id] || 0;
+
+// ---------- start screen ----------
+function renderStart() {
+  $("tracks").innerHTML = "";
+  TRACKS.forEach((t) => { const b = document.createElement("button"); b.className = t === track ? "on" : ""; b.innerHTML = `<b>${t.name}</b><span>${t.sub}</span>`; b.onclick = () => { track = t; renderStart(); }; $("tracks").appendChild(b); });
+  const soon = document.createElement("button"); soon.disabled = true; soon.innerHTML = "<b>更多曲目</b><span>拳击操、毽子上身版、扩胸操……陆续解锁</span>"; $("tracks").appendChild(soon);
+  const used = new Set([...track.intro, ...track.body, ...track.outro].flatMap((s) => s.m.split(",")));
+  $("moveList").innerHTML = [...used].map((k) => `<div><b style="color:${MOVES[k].col}">${MOVES[k].name}</b>${MOVES[k].how}</div>`).join("");
+  document.querySelectorAll("#lenRow button").forEach((b) => { b.classList.toggle("on", b.dataset.v === lenSel); b.onclick = () => { lenSel = b.dataset.v; S.store.set("danceLen", lenSel); renderStart(); }; });
+  $("best").textContent = bestOf() ? "这首最高分：" + bestOf() : "";
+}
+function setTempo(i) { tempoIdx = i; ["tempo", "pTempo"].forEach((id) => ($(id).value = i)); ["tempoName", "pTempoName"].forEach((id) => ($(id).textContent = TEMPO_NAMES[i])); S.store.set("danceTempo", i); }
+$("tempo").oninput = () => setTempo(+$("tempo").value); $("pTempo").oninput = () => setTempo(+$("pTempo").value);
+setTempo(tempoIdx); renderStart();
+
+// ---------- music: an original 4/4 groove, built from the track's scale ----------
+let ac = null, muted = false, noise = null;
+function initAudio() { try { ac = ac || new AudioContext(); if (ac.state === "suspended") ac.resume(); if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * .2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); } } catch {} }
+function tone(f, d, type = "sine", v = .08, delay = 0) { if (muted || !ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02); }
+function kick(delay = 0) { if (muted || !ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); g.gain.setValueAtTime(.4, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .22); }
+function hit(freq, vol, len, delay = 0) { if (muted || !ac || !noise) return; const t = ac.currentTime + delay, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; f.type = freq > 4000 ? "highpass" : "bandpass"; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); n.connect(f).connect(g).connect(ac.destination); n.start(t); n.stop(t + len + .02); }
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+// one bar = 4 beats. Bass + a little hook that changes every 4 bars, so it feels like a song
+const PROG = [0, 0, 5, 7], HOOK = [[0, 2, 4, 2], [4, 3, 2, 0], [2, 4, 3, 4], [0, 4, 2, 1]];
+function beatSound(n, beatSec, energy) {
+  const bar = Math.floor(n / 4), b = n % 4, root = 45 + PROG[bar % 4], k = track.key;
+  kick(); if (b % 2 === 1) hit(1800, .28, .12); hit(8000, .08, .04); hit(8000, .05, .03, beatSec / 2);
+  tone(midi(root), beatSec * .9, "triangle", .07); if (b === 2) tone(midi(root + 12), beatSec * .4, "triangle", .04, beatSec / 2);
+  if (energy > 0) { const step = HOOK[Math.floor(bar / 4) % 4][b], note = 69 + k[step % k.length] + PROG[bar % 4]; tone(midi(note), beatSec * .45, "square", .025 * energy); if (energy > 1) tone(midi(note + 12), beatSec * .25, "sine", .02, beatSec / 2); }
+}
+const sfx = { hit: () => tone(1046, .07, "triangle", .06), perfect: () => { tone(1318, .09, "triangle", .06); tone(1760, .1, "sine", .03, .04); }, miss: () => tone(196, .12, "sine", .025), gold: () => [988, 1319, 1760].forEach((f, i) => tone(f, .14, "sine", .07, i * .07)), end: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .3, "triangle", .07, i * .12)) };
+$("muteBtn").onclick = () => { muted = !muted; S.setMuted(muted); $("muteBtn").textContent = muted ? "×" : "♪"; };
+
+// ---------- camera: shoulders, wrists, nose ----------
+let landmarker = null, lastVT = -1, camReady = false, useCam = false, events = [], lastSeen = -1e9;
+const B = { sw: 0, sh: null, nose: null, wr: [null, null], hist: [[], []], clap: false, open: false, cool: [0, 0] };
+function mapPoint(lm) { const vw = video.videoWidth || 1, vh = video.videoHeight || 1, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; return { x: (W - dw) / 2 + (1 - lm.x) * dw, y: (H - dh) / 2 + lm.y * dh }; }
+async function startCamera() {
+  if (testMode) { camReady = true; return true; }
+  $("loadScreen").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); video.srcObject = st; await video.play(); }
+  catch { $("loadScreen").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const o = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .4, minTrackingConfidence: .35 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, o("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, o("CPU")); }
+  } catch (e) { console.error(e); $("loadScreen").hidden = true; return false; }
+  $("loadScreen").hidden = true; camReady = true; return true;
+}
+function track_(now) {
+  if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const v = (i) => (lm[i] && (lm[i].visibility ?? 1)), P = (i) => mapPoint(lm[i]), T = now / 1000;
+  if (v(11) < .5 || v(12) < .5) return;
+  let ls = P(11), rs = P(12); if (ls.x > rs.x) [ls, rs] = [rs, ls]; // screen-left shoulder first
+  const sw = Math.hypot(ls.x - rs.x, ls.y - rs.y); B.sw = B.sw ? lerp(B.sw, sw, .1) : sw; B.sh = { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2, ly: ls.y, ry: rs.y }; lastSeen = now;
+  B.nose = v(0) > .4 ? P(0) : null;
+  let ws = [v(15) > .4 ? P(15) : null, v(16) > .4 ? P(16) : null]; if (ws[0] && ws[1] && ws[0].x > ws[1].x) ws = [ws[1], ws[0]];
+  ws.forEach((w, k) => { const o = B.wr[k]; B.wr[k] = w ? (o ? { x: lerp(o.x, w.x, .6), y: lerp(o.y, w.y, .6) } : w) : null; if (B.wr[k]) { B.hist[k].push({ t: T, x: B.wr[k].x, y: B.wr[k].y }); while (B.hist[k].length && T - B.hist[k][0].t > .25) B.hist[k].shift(); } else B.hist[k] = []; });
+  const [wl, wr] = B.wr, s = B.sw;
+  // clap: both hands above the nose
+  if (wl && wr && B.nose) { const up = wl.y < B.nose.y - .1 * s && wr.y < B.nose.y - .1 * s; if (up && !B.clap) { B.clap = true; events.push({ type: "clap", t: T }); } else if (!up && wl.y > B.sh.y && wr.y > B.sh.y) B.clap = false; }
+  // arms open: both hands far out to the sides at about shoulder height
+  if (wl && wr) { const span = (wr.x - wl.x) / s, level = Math.abs((wl.y + wr.y) / 2 - B.sh.y) < 1.0 * s; if (!B.open && span > 2.3 && level) { B.open = true; events.push({ type: "open", t: T }); } else if (B.open && span < 1.4) B.open = false; }
+  // punch: a quick move of one hand that isn't part of a clap or an open (kept generous on purpose)
+  [0, 1].forEach((k) => { const h = B.hist[k]; if (h.length < 3 || T < B.cool[k]) return; const a = h[0], b = h[h.length - 1], dt = b.t - a.t; if (dt < .06) return;
+    const sp = Math.hypot(b.x - a.x, b.y - a.y) / s / dt, other = B.hist[1 - k], os = other.length > 2 ? Math.hypot(other[other.length - 1].x - other[0].x, other[other.length - 1].y - other[0].y) / s / Math.max(.06, other[other.length - 1].t - other[0].t) : 0;
+    if (sp > 2.6 && os < 1.6 && b.y > (B.nose ? B.nose.y : 0)) { B.cool[k] = T + .25; events.push({ type: k === 0 ? "pl" : "pr", t: T }); } });
+}
+const seen = (now) => !useCam || testMode || now - lastSeen < 1200;
+
+// ---------- song timeline ----------
+let phase = "idle", paused = false, pausedByMe = false, beat = 0, beatSec = .5, songT = 0, nextBeatT = 0, notes = [], sections = [], secIdx = -1, curSec = null, countT = 0;
+let score = 0, combo = 0, maxCombo = 0, hits = 0, perfects = 0, total = 0, fever = 0, playSec = 0, startedAt = 0, logged = false, shoutAt = 0, stageA = [0, 0, 0];
+let sparks = [], floats = [], fireworks = [], nextFw = 0;
+const WIN = { PERFECT: .15, GOOD: .28, OK: .45 };
+function toast(t, ms = 2000) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
+function buildSong() {
+  // at 120 BPM: short ≈ 2 min 20 s (the middle twice and a bit), long ≈ 4 min (the middle five times)
+  const B_ = track.body, mid = lenSel === "long" ? [...B_, ...B_, ...B_, ...B_, ...B_] : [...B_, ...B_, ...B_.slice(0, 4)];
+  sections = [...track.intro, ...mid, ...track.outro].map((x) => ({ ...x }));
+  let b = 0; sections.forEach((x) => { x.start = b; b += x.e * 8; x.end = b; }); return b;
+}
+// notes are placed in beats; their time is worked out from the live beat length, so tempo changes apply cleanly
+function notesFor(s) {
+  if (MOVES[s.m.split(",")[0]].free) return [];
+  const ms = s.m.split(","), ev = Array.isArray(s.every) ? s.every : ms.map(() => s.every || 1), out = [];
+  let b = s.start, i = 0;
+  while (b < s.end) { const m = ms[i % ms.length]; out.push({ m, beat: b, egg: Math.random() < .06 ? "gold" : null }); b += ev[i % ev.length]; i++; }
+  return out;
+}
+let totalBeats = 0;
+function startSong() {
+  initAudio(); totalBeats = buildSong(); notes = sections.flatMap(notesFor); total = notes.length;
+  score = combo = maxCombo = hits = perfects = playSec = 0; fever = 0; logged = false; startedAt = Date.now(); events = []; sparks = []; floats = []; secIdx = -1; beat = -1;
+  ["startScreen", "endScreen"].forEach((id) => ($(id).hidden = true)); $("hud").hidden = false; $("chip").hidden = false; $("cue").hidden = false; $("score").textContent = 0;
+  phase = useCam ? "wait" : "count"; countT = 0;
+}
+// time of a beat from where we are now (songT counts in beats)
+function beatTime(b) { return b; }
+function onBeat(n) {
+  const sec = sections.findIndex((s) => n >= s.start && n < s.end);
+  if (sec !== secIdx && sec >= 0) {
+    secIdx = sec; curSec = sections[sec]; const ms = curSec.m.split(",").map((k) => MOVES[k].name);
+    $("cueName").textContent = ms.join(" · "); $("cueSub").textContent = curSec.m.split(",").length === 1 ? MOVES[curSec.m].how : "脚下继续踏步";
+    $("sect").textContent = sec < track.intro.length ? "热身" : sec >= sections.length - track.outro.length ? "放松" : `第 ${sec - track.intro.length + 1} 段`;
+    if (curSec.say) S.say(curSec.say);
+  }
+  // aerobics count-in for the next move: "5, 6, 7, 8" over the last half-eight
+  const next = sections[sec + 1]; if (curSec && next && n >= curSec.end - 4 && next.m !== curSec.m) { const c = ["五", "六", "七", "八"][n - (curSec.end - 4)]; S.say(c, true); }
+  const energy = !curSec ? 0 : sec < track.intro.length || sec >= sections.length - track.outro.length ? 0 : combo >= 15 || fever > 0 ? 2 : 1;
+  beatSound(n, beatSec, energy);
+}
+function judge(ev, nowT) {
+  if (phase !== "play") return;
+  const lane = MOVES[ev.type].lane; let best = null, bd = 1e9;
+  for (const n of notes) { if (n.judged) continue; const sameKind = n.m === ev.type || (lane !== 1 && MOVES[n.m].lane === lane); if (!sameKind) continue; const d = Math.abs((n.beat - songT) * beatSec + (nowT - ev.t)); if (d <= WIN.OK && d < bd) { best = n; bd = d; } }
+  if (!best) return;
+  best.judged = true; best.res = "hit"; best.hitAt = songT; hits++; combo++; maxCombo = Math.max(maxCombo, combo);
+  const grade = bd <= WIN.PERFECT ? 3 : bd <= WIN.GOOD ? 2 : 1; if (grade === 3) perfects++;
+  score += (grade + (combo >= 16 ? 2 : combo >= 8 ? 1 : 0) + (best.egg ? 5 : 0)) * (fever > 0 ? 2 : 1); $("score").textContent = score;
+  grade === 3 ? sfx.perfect() : sfx.hit(); if (best.egg) { sfx.gold(); toast(pick(["金音符！", "叮——值五分", "这一下闪闪发光"]), 1400); }
+  const x = laneX(MOVES[best.m].lane), y = hitY();
+  for (let i = 0; i < (grade === 3 ? 12 : 6); i++) { const a = rand(0, 6.28), v = rand(120, 300); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0, c: best.egg ? "#ffd86b" : MOVES[best.m].col }); }
+  floats.push({ x, y: y - 56, t: 0, text: grade === 3 ? pick(["完美！", "对拍！", "漂亮！"]) : grade === 2 ? "不错" : "跟上了" });
+  if (combo === 10 || combo === 30) { fever = 8; toast(combo === 10 ? "进入状态！分数翻倍" : "停不下来！再翻倍", 1800); }
+  if (combo === 5) toast("灯光亮起来了", 1200); if (combo === 15) toast("音乐加料了！", 1200); if (combo === 25) toast("放烟花！", 1200);
+}
+function endSong(quit) {
+  phase = "end"; ["chip", "cue"].forEach((id) => ($(id).hidden = true)); sfx.end(); S.stopVoice();
+  const bests = S.store.get("danceBest", {}), rec = score > (bests[track.id] || 0); if (rec) { bests[track.id] = score; S.store.set("danceBest", bests); }
+  $("endTitle").textContent = quit ? "先跳到这里" : "跳完啦"; $("endScore").textContent = score;
+  $("endStats").textContent = `跟上 ${hits}/${quit ? notes.filter((n) => n.judged).length : notes.length} 拍，完美 ${perfects} 次，最高连击 ${maxCombo}`;
+  $("endBest").innerHTML = rec && score ? '<span class="record">这首的新纪录！</span>' : "这首最高分：" + (bests[track.id] || 0);
+  $("endLine").textContent = "克里：" + pick(["跳得我都想跟着动了", "出汗了吧？喝口水", "动作越来越稳了", "再来一首我陪你"]);
+  if (!logged && playSec >= 20) { logged = true; S.appendLog({ id: "kd" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-dance", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: Math.round(playSec / 6) / 10, score, track: track.id, hits: useCam ? hits : null, cues: notes.length }, moves: [] }); }
+  $("chainBox").innerHTML = ""; S.chain.renderNext($("chainBox"), "dance"); $("endScreen").hidden = false;
+}
+function update(dt, nowMs) {
+  const evs = events; events = [];
+  if (paused || ["idle", "end"].includes(phase)) return;
+  const nowT = nowMs / 1000, el = $("count"), chip = $("chip");
+  if (phase === "wait") { chip.textContent = "让镜头看到你的肩膀和手"; if (seen(nowMs) && (lastSeen > 0 || testMode)) { phase = "count"; countT = 0; } return; }
+  if (phase === "count") {
+    // one bar of count-in on the beat
+    beatSec = 60 / (track.bpm * TEMPO_STEPS[tempoIdx]);
+    const before = Math.floor(countT / beatSec); countT += dt; const now = Math.floor(countT / beatSec);
+    if (now !== before || countT === dt) { el.hidden = false; el.textContent = ["5", "6", "7", "8"][Math.min(3, now)]; kick(); S.say(["五", "六", "七", "八"][Math.min(3, now)], true); }
+    if (countT >= beatSec * 4) { el.hidden = true; phase = "play"; songT = 0; beat = -1; chip.textContent = "脚下一直踏步"; }
+    return;
+  }
+  if (!seen(nowMs)) { chip.textContent = "看不到你了，回到画面里"; return; }
+  beatSec = 60 / (track.bpm * TEMPO_STEPS[tempoIdx]);
+  songT += dt / beatSec; playSec += dt; if (fever > 0) fever -= dt;
+  const b = Math.floor(songT); if (b !== beat && b < totalBeats) { beat = b; onBeat(b); }
+  if (!useCam) for (const n of notes) { if (!n.pushed && n.beat <= songT) { n.pushed = true; events.push({ type: n.m, t: nowT }); } }
+  if (testMode && window.__ev) { window.__ev.forEach((e) => evs.push({ type: e, t: nowT })); window.__ev = null; }
+  evs.forEach((e) => judge(e, nowT));
+  for (const n of notes) if (!n.judged && (songT - n.beat) * beatSec > WIN.OK) { n.judged = true; n.res = "miss"; if (combo > 0) sfx.miss(); combo = 0; }
+  if (useCam && nowT > shoutAt && combo >= 4) { shoutAt = nowT + rand(9, 14); toast(pick(SHOUTS), 1500); }
+  if (songT >= totalBeats + 1) endSong(false);
+}
+
+// ---------- drawing ----------
+const laneX = (l) => W / 2 + (l - 1) * Math.max(W * .26, 90), hitY = () => clamp(H * .62, 230, H - 140), noteR = () => clamp(Math.min(W, H) * .1, 32, 58);
+const stars = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random() * .7, s: Math.random() * 1.4 + .4, p: Math.random() * 6 }));
+function draw(nowMs, dt) {
+  const t = nowMs;
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1d1438"); g.addColorStop(1, fever > 0 ? "#7a3a6a" : "#4a3a7a"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (useCam && video.readyState >= 2 && video.srcObject) { const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; ctx.save(); ctx.globalAlpha = .3; ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore(); ctx.fillStyle = "rgba(30,20,56,.35)"; ctx.fillRect(0, 0, W, H); }
+  stars.forEach((s) => { ctx.globalAlpha = .3 + .35 * Math.sin(t * .0015 + s.p); ctx.fillStyle = "#fff4c9"; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+  // the room warms up as the combo grows: spotlights → a pulsing floor → fireworks
+  const want = [combo >= 5 || fever > 0, combo >= 15 || fever > 0, combo >= 25 || fever > 0]; stageA = stageA.map((a, i) => clamp(a + (want[i] ? dt * 1.5 : -dt * .8), 0, 1));
+  const pulse = phase === "play" ? Math.max(0, 1 - (songT % 1)) : 0;
+  if (stageA[0] > 0) for (const sx of [.15, .85]) { const x = W * sx + Math.sin(t / 900 + sx * 9) * W * .06, gg = ctx.createLinearGradient(x, 0, W / 2, H * .75); gg.addColorStop(0, `rgba(255,236,190,${.2 * stageA[0]})`); gg.addColorStop(1, "rgba(255,236,190,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(W / 2 + W * .25, H * .8); ctx.lineTo(W / 2 - W * .25, H * .8); ctx.closePath(); ctx.fill(); }
+  for (let i = 0; i < 8; i++) { ctx.fillStyle = `rgba(255,220,160,${.03 + (i % 2 ? pulse * .1 * (.4 + stageA[1]) : 0)})`; ctx.fillRect(i * W / 8, hitY() + 60, W / 8, H); }
+  if (stageA[2] > 0) { if (t > nextFw) { nextFw = t + rand(700, 1300); const x = rand(W * .15, W * .85), y = rand(H * .12, H * .32), col = pick(["255,216,107", "255,170,110", "255,240,200"]); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28, v = rand(80, 150); fireworks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, col }); } }
+    for (let i = fireworks.length - 1; i >= 0; i--) { const f = fireworks[i]; f.t += dt; if (f.t > 1.1) { fireworks.splice(i, 1); continue; } f.vy += 60 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.fillStyle = `rgba(${f.col},${(1 - f.t / 1.1) * stageA[2]})`; ctx.beginPath(); ctx.arc(f.x, f.y, 2.2, 0, 7); ctx.fill(); } }
+  if (phase === "play" || phase === "count") {
+    const R = noteR(), y = hitY(), leadBeats = 4;
+    const lanes = new Set(notes.filter((n) => !n.judged && n.beat - songT < 8).map((n) => MOVES[n.m].lane));
+    [0, 1, 2].forEach((l) => { if (!lanes.has(l) && !(l === 1 && !lanes.size)) return; ctx.strokeStyle = `rgba(255,240,250,${.35 + pulse * .3})`; ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(laneX(l), y, R * (1.15 + pulse * .06), 0, 7); ctx.stroke(); ctx.setLineDash([]); });
+    if (curSec && MOVES[curSec.m.split(",")[0]].free) { ctx.fillStyle = "rgba(143,240,196,.85)"; ctx.font = `900 ${Math.round(R * .55)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(Math.floor(songT) % 2 ? "右" : "左", laneX(1), y); }
+    for (const n of notes) {
+      const x = laneX(MOVES[n.m].lane), ahead = n.beat - songT;
+      if (n.judged) { if (n.res !== "hit") continue; const a = (songT - n.hitAt) * beatSec; if (a > .3) continue; ctx.globalAlpha = 1 - a / .3; noteDraw(n, x, y, R * (1 + a)); ctx.globalAlpha = 1; continue; }
+      if (ahead > leadBeats) continue;
+      const yy = ahead >= 0 ? lerp(y, -R, ahead / leadBeats) : y + -ahead * 40; ctx.globalAlpha = ahead < 0 ? Math.max(.25, 1 + ahead) : 1; noteDraw(n, x, yy, R); ctx.globalAlpha = 1;
+    }
+  }
+  if (useCam) B.wr.forEach((w) => { if (!w) return; const gg = ctx.createRadialGradient(w.x, w.y, 1, w.x, w.y, 30); gg.addColorStop(0, "rgba(255,248,225,.9)"); gg.addColorStop(1, "rgba(255,216,140,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(w.x, w.y, 30, 0, 7); ctx.fill(); });
+  sparks = sparks.filter((p) => (p.t += dt) < .6); sparks.forEach((p) => { p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = 1 - p.t / .6; ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); });
+  floats = floats.filter((f) => (f.t += dt) < .8); floats.forEach((f) => { ctx.globalAlpha = 1 - f.t / .8; ctx.fillStyle = "#fff4c9"; ctx.font = `900 22px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(f.text, f.x, f.y - f.t * 40); }); ctx.globalAlpha = 1;
+}
+function noteDraw(n, x, y, R) {
+  const m = MOVES[n.m];
+  if (n.egg) { const g = ctx.createRadialGradient(x, y, 2, x, y, R * 1.8); g.addColorStop(0, "rgba(255,216,107,.8)"); g.addColorStop(1, "rgba(255,216,107,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.8, 0, 7); ctx.fill(); }
+  ctx.fillStyle = n.egg ? "#ffd86b" : m.col; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3; ctx.stroke();
+  // a tiny picture of the move
+  ctx.strokeStyle = "#1d1a2e"; ctx.fillStyle = "#1d1a2e"; ctx.lineWidth = R * .1; ctx.lineCap = "round";
+  if (n.m === "clap") { ctx.beginPath(); ctx.moveTo(x - R * .35, y + R * .35); ctx.lineTo(x - R * .08, y - R * .4); ctx.moveTo(x + R * .35, y + R * .35); ctx.lineTo(x + R * .08, y - R * .4); ctx.stroke(); }
+  else if (n.m === "open") { ctx.beginPath(); ctx.moveTo(x - R * .55, y); ctx.lineTo(x + R * .55, y); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - R * .3, R * .14, 0, 7); ctx.fill(); }
+  else { ctx.beginPath(); ctx.arc(x, y - R * .05, R * .3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "#1d1a2e"; ctx.font = `900 ${Math.round(R * .34)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(m.name.slice(0, 2), x, y + R * .55);
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000) * (window.__speed || 1); last = now; track_(now); update(dt, now); draw(now, dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+$("camBtn").onclick = async () => { initAudio(); const ok = camReady || await startCamera(); useCam = !!ok; if (!ok) alert("摄像头没打开，先跟口令跳吧。"); startSong(); };
+$("voiceBtn").onclick = () => { initAudio(); useCam = false; startSong(); };
+$("againBtn").onclick = () => startSong();
+$("pickBtn").onclick = () => { $("endScreen").hidden = true; $("hud").hidden = true; phase = "idle"; renderStart(); $("startScreen").hidden = false; };
+function pause() { if (!["wait", "count", "play"].includes(phase) || pausedByMe) return; pausedByMe = paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); last = performance.now(); });
+$("resumeBtn").onclick = () => { pausedByMe = paused = false; $("pauseScreen").hidden = true; last = performance.now(); };
+$("quitBtn").onclick = () => { pausedByMe = paused = false; $("pauseScreen").hidden = true; endSong(true); };
+if (S.chain.activeFor("dance")) $("best").textContent = "今日组合：准备好就点开始";
+window.__dn = { get phase() { return phase; }, get score() { return score; }, get hits() { return hits; }, get total() { return notes.length; }, notes: () => notes.map((n) => [n.m, (n.beat - songT) * beatSec, !!n.judged]), get beats() { return totalBeats; }, get beatSec() { return beatSec; } };
+</script>
+</body>
+</html>

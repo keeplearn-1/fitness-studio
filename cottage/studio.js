@@ -113,7 +113,7 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.9g";
+  const VERSION = "v12.9h";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
@@ -130,7 +130,7 @@
   S.BLOCKS = [
     { id: "warm", name: "热身", href: "gentle/?m=warm", min: 2, kind: "warm", what: "踏步、绕肩、轻蹲" },
     { id: "boxing", name: "克里拳馆", href: "boxing/", min: 3, kind: "cardio", what: "跟节奏出拳" },
-    { id: "step", name: "踏步舞", href: "step/", min: 3, kind: "cardio", what: "跟鼓点踩步、抬膝" },
+    { id: "dance", name: "克里跳操房", href: "dance/", min: 3, kind: "cardio", what: "原地踏步 + 跟节拍拍手、出拳、开合" },
     { id: "squat", name: "吊木板（深蹲）", href: "play/", min: 3, kind: "strength", pattern: "squat", what: "慢蹲出金木板" },
     { id: "push", name: "敲钉子（扶墙推）", href: "play-push/", min: 3, kind: "strength", pattern: "push", needs: ["wall"], what: "慢靠近出金钉子" },
     { id: "cool", name: "放松", href: "gentle/?m=cool", min: 2, kind: "cool", what: "转体、拉伸、慢呼吸" },
