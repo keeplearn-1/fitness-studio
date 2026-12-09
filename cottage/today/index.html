@@ -49,7 +49,7 @@
 <script>
 const S = Studio, $ = (id) => document.getElementById(id);
 const ctx = S.getContext();
-const NAME = { "cottage-boxing": "克里拳馆", "cottage-dance": "克里跳操房", "cottage-video": "跟练视频", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
+const NAME = { "cottage-boxing": "克里拳馆", "cottage-dance": "克里跳操房", "cottage-video": "跟练视频", "cottage-step": "踏步舞", "cottage-forge": "金牌制造局", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
 
 if (new URLSearchParams(location.search).has("done")) {
   // summary of everything logged since the chain started
@@ -63,7 +63,7 @@ if (new URLSearchParams(location.search).has("done")) {
   if (!S.contextIsToday(ctx)) location.replace("../");
   $("ctxLine").textContent = S.contextLine(ctx);
   const has = (g) => (ctx.gear || []).includes(g);
-  const STRENGTH = ["cottage-full", "morning-delivery", "cottage-play-squat", "cottage-play-push"];
+  const STRENGTH = ["cottage-full", "morning-delivery", "cottage-forge", "cottage-play-squat", "cottage-play-push"];
   const strongOn = (d) => S.log().some((e) => e.at && new Date(e.at).toDateString() === d.toDateString() && STRENGTH.includes(e.activity));
   const restDay = strongOn(new Date()) || strongOn(new Date(Date.now() - 864e5));
   // a block is usable today only if every piece of gear it needs is actually there
@@ -75,8 +75,8 @@ if (new URLSearchParams(location.search).has("done")) {
     if (gentle) { list = m >= 7 ? ["warm", "dance", "cool"] : m >= 4 ? ["warm", "cool"] : ["cool"]; why = "今天想轻一点：只排热身、放松，时间够再加一首暖身操（别选燃脂那首）。不想动也完全可以。"; }
     else if (m <= 3) { list = ["boxing"]; why = "两三分钟：打一局拳就好。"; }
     else if (m <= 5) { list = ["warm", "boxing"]; why = "五分钟：热身两分钟，再打一局拳。"; }
-    else if (m < 20) { list = restDay ? ["warm", "boxing", "dance", "cool"] : ["warm", "boxing", "squat", "cool"]; why = "热身 → 打拳 → 一块" + (restDay ? "跳操" : "力量") + " → 放松。"; }
-    else { list = restDay ? ["warm", "boxing", "dance", "videos", "boxing", "cool"] : ["warm", "boxing", "squat", "dance", "push", "boxing", "cool"]; why = "有氧和力量交替着来，一块练心肺、一块练肌肉。"; }
+    else if (m < 20) { list = restDay ? ["warm", "boxing", "dance", "cool"] : ["warm", "boxing", "forge", "cool"]; why = "热身 → 打拳 → 一块" + (restDay ? "跳操" : "力量") + " → 放松。"; }
+    else { list = restDay ? ["warm", "boxing", "dance", "videos", "boxing", "cool"] : ["warm", "boxing", "forge", "dance", "boxing", "cool"]; why = "有氧和力量交替着来，一块练心肺、一块练肌肉。"; }
     if (restDay && !gentle) why += "（最近练过力量，今天让肌肉歇一歇，换成有氧。）";
     // drop blocks she can't do today, then trim from the middle-end (keeping the cool-down) until it fits her time
     list = list.filter(usable);
@@ -102,7 +102,7 @@ if (new URLSearchParams(location.search).has("done")) {
     $("go").disabled = !list.length; $("go").style.opacity = list.length ? 1 : .5;
   }
   $("add").innerHTML = "";
-  S.BLOCKS.forEach((b) => { const x = document.createElement("button"), miss = (b.needs || []).filter((g) => !has(g)).map((g) => S.GEAR[g]);
+  S.BLOCKS.filter((b) => !b.hidden).forEach((b) => { const x = document.createElement("button"), miss = (b.needs || []).filter((g) => !has(g)).map((g) => S.GEAR[g]);
     x.textContent = miss.length ? `${b.name}（需要${miss.join("、")}）` : `+ ${b.name}`;
     if (miss.length) { x.disabled = true; x.style.opacity = .45; } else x.onclick = () => { list.push(b.id); render(); };
     $("add").appendChild(x); });

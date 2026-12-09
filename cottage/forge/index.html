@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>金牌制造局</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#1a2c26; color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  video { position:fixed; right:10px; top:calc(env(safe-area-inset-top,0px) + 58px); width:96px; height:128px; object-fit:cover; transform:scaleX(-1); border-radius:12px; border:2px solid var(--line); z-index:2; }
+  .hud { position:fixed; left:0; right:0; top:0; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; display:flex; justify-content:space-between; align-items:center; z-index:3; }
+  .tag { background:rgba(0,0,0,.35); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .icon { background:rgba(0,0,0,.35); border:1px solid var(--line); color:var(--cream); border-radius:999px; width:42px; height:42px; font-size:16px; margin-left:6px; }
+  .bottom { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 16px); z-index:3; text-align:center; background:linear-gradient(transparent, rgba(10,20,18,.85) 30%); }
+  .msg { font-size:18px; line-height:1.5; min-height:1.5em; margin:0 0 6px; }
+  .note { font-size:13px; opacity:.8; line-height:1.55; margin:4px 0; }
+  .btn { display:block; width:100%; max-width:420px; margin:8px auto 0; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:17px; font-weight:700; padding:12px 18px; font-family:inherit; text-decoration:none; }
+  .btn.ghost { background:rgba(0,0,0,.3); color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 16px; }
+  .screen { position:fixed; inset:0; background:rgba(10,20,18,.92); z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; overflow:auto; }
+  .screen h1, .screen h2 { color:var(--gold); margin:6px 0; }
+  .box { text-align:left; background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:8px 0; font-size:15px; line-height:1.7; max-width:420px; width:100%; }
+  .seg { display:flex; gap:8px; justify-content:center; margin:6px 0; flex-wrap:wrap; }
+  .seg button { border-radius:999px; padding:8px 14px; font-family:inherit; font-size:15px; }
+  .seg button.on { font-weight:700; }
+  .stepper { display:flex; align-items:center; justify-content:center; gap:18px; margin:8px 0; }
+  .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
+  .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
+</style>
+<link rel="stylesheet" href="../theme.css">
+</head>
+<body class="warm-play">
+<canvas id="g"></canvas>
+<video id="vid" playsinline muted hidden></video>
+<div class="hud"><span class="tag" id="tag">金牌制造局</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
+<div class="bottom"><p class="msg" id="msg"></p><p class="note" id="hint"></p><div id="acts"></div></div>
+
+<div class="screen" id="intro">
+  <h1>金牌制造局</h1>
+  <div class="box"><b>两个工位轮着来，一起造一个金牌陈列柜</b><br>
+    🪵 <b>吊木板</b>（深蹲）：蹲下钩子下去，站起来木板吊上柜子。<b>慢慢蹲（数 2 下）出金木板。</b><br>
+    🔨 <b>敲钉子</b>（扶墙推）：每推回来一次敲一颗钉子。<b>听到「慢动作」数 4 下靠近墙，出金钉子。</b><br>
+    每出一个金的，柜顶多一枚金牌。起太猛、推太猛会歪会弯，也算数，就是丑一点。</div>
+  <div class="box"><b>今天做多少</b>
+    <div class="seg" id="lenSeg"><button data-v="short">短 · 2 组 约 4 分钟</button><button data-v="full">完整 · 4 组 约 8 分钟</button></div>
+    <label style="font-size:15px"><input type="checkbox" id="wallOn"> 身边有一面空墙（没有就只做吊木板）</label>
+    <p class="note" id="planNote"></p></div>
+  <div class="box"><b>怎么放手机</b><br>立在桌上或靠墙，退后两三步，镜头拍到头和肩膀。推墙那一组跟着声音做就行。</div>
+  <button class="btn" id="camBtn">打开摄像头开始</button>
+  <button class="btn ghost" id="voiceBtn">不开摄像头，跟着声音玩</button>
+  <a class="btn ghost" href="../">回训练室</a>
+</div>
+<div class="screen" id="load" hidden><h2 id="loadText">正在叫醒摄像头…</h2></div>
+<div class="screen" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">结束这一局</button><a class="btn ghost" href="../">回训练室</a></div>
+<div class="screen" id="rest" hidden></div>
+<div class="screen" id="end" hidden></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const testMode = new URLSearchParams(location.search).has("test");
+const cv = $("g"), g = cv.getContext("2d"); let W = 0, H = 0;
+function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0); }
+addEventListener("resize", resize); resize();
+
+// ---------- plan ----------
+const ctx = S.contextIsToday(S.getContext()) ? S.getContext() : null;
+const SQ = clamp(S.levelOf("squat").reps || 8, 6, 12), PU = clamp(S.levelOf("push").reps || 8, 6, 12);
+let len = S.store.get("forgeLen", null) || (ctx && ctx.minutes >= 15 ? "full" : "short");
+let wallOn = ctx ? (ctx.gear || []).includes("wall") : S.store.get("forgeWall", true);
+let plan = [];
+function makePlan() {
+  plan = len === "full" ? (wallOn ? ["sq", "pu", "sq", "pu"] : ["sq", "sq", "sq"]) : (wallOn ? ["sq", "pu"] : ["sq", "sq"]);
+  const n = (k) => plan.filter((x) => x === k).length;
+  $("planNote").textContent = `今天：吊木板 ${n("sq")} 组 × ${SQ} 个` + (n("pu") ? `，敲钉子 ${n("pu")} 组 × ${PU} 个` : "") + "（按你的档位）。";
+  $("lenSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === len));
+}
+$("lenSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { len = b.dataset.v; S.store.set("forgeLen", len); makePlan(); }));
+$("wallOn").checked = wallOn; $("wallOn").onchange = () => { wallOn = $("wallOn").checked; S.store.set("forgeWall", wallOn); makePlan(); };
+makePlan();
+
+// ---------- sounds ----------
+let ac = null; function tone(f, d, type = "sine", v = .08) { try { ac = ac || new AudioContext(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+const sfx = { grab: () => tone(330, .12, "square", .05), nail: () => { tone(880, .07, "square", .06); setTimeout(() => tone(660, .09, "square", .05), 70); }, tap: () => { tone(1200, .05, "square", .07); setTimeout(() => tone(700, .08, "square", .05), 40); },
+  gold: () => { tone(988, .15); setTimeout(() => tone(1319, .2), 110); setTimeout(() => tone(1568, .25), 230); }, wobble: () => tone(180, .25, "sawtooth", .03) };
+
+// ---------- camera (squat only): how far head/shoulders drop, in shoulder widths ----------
+const video = $("vid"); let landmarker = null, stream = null, lastVT = -1, useCam = false;
+const body = { nose: null, sh: null, sw: 0, seen: -1e9 };
+async function openCamera() {
+  $("load").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); video.srcObject = stream; await video.play(); }
+  catch { $("load").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…（第一次会慢一点）";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const opts = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .4, minPosePresenceConfidence: .4, minTrackingConfidence: .4 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  } catch (e) { console.error(e); stopCamera(); $("load").hidden = true; return false; }
+  $("load").hidden = true; video.hidden = false; return true;
+}
+function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.hidden = true; }
+function track(now) {
+  if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const vh = video.videoHeight || 480, vw = video.videoWidth || 640, P = (i) => (lm[i] && (lm[i].visibility ?? 1) > .4 ? { x: lm[i].x * vw, y: lm[i].y * vh } : null);
+  const n = P(0), ls = P(11), rs = P(12); if (!n) return;
+  const fresh = now - body.seen < 500;
+  body.nose = fresh && body.nose ? { y: lerp(body.nose.y, n.y, .6) } : { y: n.y };
+  if (ls && rs) { const y = (ls.y + rs.y) / 2, w = Math.max(30, Math.hypot(ls.x - rs.x, ls.y - rs.y)); body.sh = fresh && body.sh ? lerp(body.sh, y, .6) : y; body.sw = body.sw ? lerp(body.sw, w, .1) : w; }
+  body.seen = now;
+}
+let calib = null;
+const visible = (now) => testMode ? window.__d != null : body.nose && now - body.seen < 700;
+function drop() {
+  if (testMode) return window.__d || 0;
+  if (!calib || !body.nose) return 0;
+  const a = (body.nose.y - calib.nose) / calib.sw, b = body.sh != null && calib.sh != null ? (body.sh - calib.sh) / calib.sw : a;
+  return Math.max(a, b);
+}
+
+// ---------- state ----------
+const GRAB = .15, TOP = .07;
+let ph = "intro", si = 0, st = "sq", reps = 0, target = SQ, paused = false, running = false, startedAt = 0, endingNow = false, restTimer = null;
+let hook = 0, prevHook = 0, down = false, downStart = 0, carrying = null, swing = 0, swingV = 0, dBuf = [], lastPlaceAt = -1e9, lostT = 0, calT = 0, beat = null;
+let arm = 0, strike = 0, cur = null;
+let planks = [], nails = [], flying = [], medals = [], streak = 0, bestStreak = 0, wobbly = 0, results = [];
+const goldCount = () => planks.filter((p) => p.gold).length + nails.filter((n) => n.gold).length;
+const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
+function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
+const NAME = { sq: "吊木板", pu: "敲钉子" };
+const setTag = () => ($("tag").textContent = `${si + 1}/${plan.length} ${NAME[st]} · ${reps} / ${target}`);
+
+function startSet() {
+  st = plan[si]; reps = 0; target = st === "sq" ? SQ : PU; down = false; carrying = null; cur = null; calT = 0; hook = 0; arm = 0; dBuf = [];
+  setTag();
+  if (st === "sq") {
+    video.hidden = !useCam || testMode;
+    if (useCam) { ph = "calib"; msg("站直，面对镜头，别动一下…", "正在记住你站直的高度"); S.say("吊木板。站直，面对镜头，别动一下。"); }
+    else { ph = "beatwait"; msg("跟着声音：下……起", "下 2 秒，起 1 秒。站起来那一下木板就吊上去了。"); S.say(si === 0 ? "吊木板。跟着我的声音，慢慢蹲下，再站起来。" : "吊木板。"); }
+  } else {
+    video.hidden = true; ph = "beatwait";
+    msg("走到墙边：离墙一臂远，手按在肩膀高度", "跟着声音：靠近……推。身体一条直线，不塌腰。"); S.say("敲钉子。走到墙边，手按墙，跟着我的声音。");
+  }
+  acts([["这组做完了", () => endSet()]]);
+}
+
+// one gold item = one medal; three golds in a row light the cabinet up
+function scoreGold(kind) {
+  streak++; bestStreak = Math.max(bestStreak, streak); sfx.gold();
+  medals.push({ t: 0, kind });
+  if (streak % 3 === 0) { S.say(`连着 ${streak} 个金的！`, true); msg(`连着 ${streak} 个金的！柜子亮起来了`, "保持这个慢速"); }
+}
+function onGrab(now) {
+  down = true; sfx.grab();
+  carrying = { gold: false, maxD: 0, maxAt: now, judged: !useCam, up: 0 };
+  if (!useCam && reps % 4 === 3) makeGold();
+}
+function makeGold() { carrying.gold = true; S.say("金的！", true); msg("慢慢蹲下去的，这块是金木板！", "站起来吊上去"); }
+function onPlace() {
+  down = false; if (!carrying) return;
+  const crook = carrying.up > 3.2;
+  planks.push({ gold: carrying.gold, crook: crook ? (Math.random() < .5 ? -1 : 1) * (.06 + Math.abs(swing) * .12) : 0 });
+  flying.push({ t: 0, row: planks.length - 1 });
+  if (carrying.gold) scoreGold("plank"); else streak = 0;
+  if (crook) { wobbly++; sfx.wobble(); }
+  sfx.nail(); carrying = null; reps++; setTag();
+  if (!planks[planks.length - 1].gold || streak % 3) S.say(crook ? `${reps}，歪了一点` : String(reps), true);
+  if (!(planks[planks.length - 1].gold && streak % 3 === 0)) msg(crook ? "起得有点猛，木板晃歪了。下一块慢一点站起来。" : planks[planks.length - 1].gold ? "金木板！柜顶多了一枚金牌。" : "", "");
+  if (reps >= target) setTimeout(() => endSet(), 700);
+}
+const SLOW = new Set([2, 5, 8, 10]);
+function onStrike(isGold) {
+  const row = planks.length ? nails.length % planks.length : 0;
+  nails.push({ gold: isGold, row, side: nails.length % 2 }); strike = 1; reps++;
+  if (isGold) scoreGold("nail"); else { streak = 0; sfx.tap(); }
+  setTag();
+  if (!(isGold && streak % 3 === 0)) { S.say(isGold ? `${reps}，金钉子！` : String(reps), true); msg(isGold ? "慢慢靠近的，金钉子！" : "", ""); }
+  if (reps >= target) setTimeout(() => endSet(), 700);
+}
+
+function endSet() {
+  if (ph === "confirm" || ph === "end" || ph === "rest") return;
+  ph = "confirm"; S.stopVoice(); let val = reps;
+  const sc = $("rest"); sc.hidden = false;
+  sc.innerHTML = `<h2>${NAME[st]}：实际做了几个？</h2><p class="note">${useCam && st === "sq" ? "镜头数到 " + reps + " 个，只作参考。" : "按你实际做的来。"}</p>
+    <div class="stepper"><button id="mm">−</button><b id="vv">${val}</b><button id="pp">＋</button></div><div id="cacts" style="width:100%"></div>`;
+  const ok = document.createElement("button"); ok.className = "btn"; const upd = () => { $("vv").textContent = val; ok.textContent = val > 0 ? `我做了 ${val} 个` : "0 个（不记）"; }; upd();
+  $("mm").onclick = () => { val = Math.max(0, val - 1); upd(); }; $("pp").onclick = () => { val = Math.min(30, val + 1); upd(); };
+  ok.onclick = () => afterConfirm(val > 0 ? { kind: st, status: "counted", value: val } : null);
+  const ns = document.createElement("button"); ns.className = "btn ghost"; ns.textContent = "做了，但没数"; ns.onclick = () => afterConfirm({ kind: st, status: "setOnly" });
+  $("cacts").append(ok, ns);
+}
+function afterConfirm(r) {
+  if (r) results.push(r);
+  if (endingNow || si >= plan.length - 1) return finish();
+  restScreen();
+}
+function restScreen() {
+  ph = "rest"; const next = plan[si + 1], same = next === st; let left = same ? 30 : 20; const sc = $("rest");
+  sc.innerHTML = `<h2>${goldCount() ? `已经 ${goldCount()} 枚金牌` : "柜子在长高"}</h2>
+    <p class="note">下一组：<b>${NAME[next]}</b>${same ? "" : "（换个部位练，歇短一点就行）"}</p>
+    <p class="note">休息 <b id="rn">${left}</b> 秒，想多歇就多歇。</p><div id="racts" style="width:100%"></div>`;
+  const go = document.createElement("button"); go.className = "btn"; go.textContent = `歇好了，开始${NAME[next]}`; go.onclick = () => { clearInterval(restTimer); sc.hidden = true; si++; startSet(); };
+  const stop = document.createElement("button"); stop.className = "btn ghost"; stop.textContent = "今天就到这里"; stop.onclick = () => finish();
+  $("racts").append(go, stop);
+  restTimer = setInterval(() => { if (paused) return; left--; const el = $("rn"); if (el) el.textContent = Math.max(0, left); if (left === 0) S.say("休息够了，想多歇就多歇。"); if (ph !== "rest") clearInterval(restTimer); }, 1000);
+}
+
+function finish() {
+  if (ph === "end") return; ph = "end"; running = false; S.stopVoice(); stopCamera(); clearInterval(restTimer);
+  $("rest").hidden = true; $("pauseScreen").hidden = true; acts([]); msg("");
+  const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000));
+  const mv = (k, pattern, move) => { const r = results.filter((x) => x.kind === k); return r.length ? [{ pattern, move, sets: r.length, reps: r.every((x) => x.status === "counted") ? r.reduce((a, x) => a + x.value, 0) : null, unit: "reps" }] : []; };
+  const moves = [...mv("sq", "squat", "squat"), ...mv("pu", "push", "wallpush")];
+  if (moves.length) S.appendLog({ id: "fg" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-forge", source: "confirmed", minutes: mins, moves, forge: { medals: goldCount(), bestStreak } });
+  const best = S.store.get("forgeBest", 0), gc = goldCount(), isBest = gc > best && gc > 0; if (isBest) S.store.set("forgeBest", gc);
+  const line = (k, label, parts) => { const r = results.filter((x) => x.kind === k); return r.length ? `${label}：${r.map((x) => (x.status === "counted" ? x.value + " 个" : "做了没数")).join(" + ")} · ${parts}<br>` : ""; };
+  const sc = $("end"); sc.hidden = false;
+  sc.innerHTML = `<h2>${moves.length ? `今天造出 ${gc} 枚金牌` : "今天先到这里"}</h2><canvas id="endc" width="300" height="210" style="width:300px;height:210px"></canvas>
+    <p class="note">${isBest ? "新纪录！" : best ? `最高纪录 ${best} 枚。` : ""}${bestStreak >= 3 ? `最长连金 ${bestStreak} 个。` : ""}${wobbly ? `歪了 ${wobbly} 块，下次站起来慢一点。` : moves.length ? "一块歪的都没有，稳。" : ""}</p>
+    <div class="box"><b>今日身体收获</b><br>${line("sq", "深蹲", "大腿前侧、臀部")}${line("pu", "扶墙推", "胸、肩膀前侧、手臂后侧")}${moves.length ? "" : "没有记下<br>"}<span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
+    <div id="chainBox"></div><a class="btn ghost" href="../">回训练室</a>`;
+  S.chain.renderNext($("chainBox"), "forge");
+  drawScene($("endc").getContext("2d"), 300, 210, performance.now(), true);
+}
+
+// ---------- drawing: crane on the left, cabinet on the right, medals on top ----------
+const ROWS = () => Math.max(8, plan.filter((x) => x === "sq").length * SQ);
+function cab(w, h) { const cw = Math.min(w * .42, 220), ch = Math.min(h * .42, 260); return { x: w * .64 - cw / 2, y: h * .74 - ch, w: cw, h: ch }; }
+function drawScene(c, w, h, now, final) {
+  const B = cab(w, h), rows = ROWS(), rh = B.h / rows, glow = streak >= 3 || final && goldCount() >= 3;
+  c.fillStyle = "#6b8f6a"; c.fillRect(0, h * .74, w, h * .26);
+  if (glow) { const r = c.createRadialGradient(B.x + B.w / 2, B.y + B.h / 2, 10, B.x + B.w / 2, B.y + B.h / 2, B.w); r.addColorStop(0, "rgba(255,230,140,.55)"); r.addColorStop(1, "rgba(255,230,140,0)"); c.fillStyle = r; c.fillRect(B.x - B.w, B.y - B.h * .5, B.w * 3, B.h * 2); }
+  c.strokeStyle = "rgba(122,82,51,.55)"; c.lineWidth = 3; c.strokeRect(B.x, B.y, B.w, B.h);
+  planks.forEach((p, i) => {
+    const f = flying.find((x) => x.row === i); if (f && f.t < .5 && !final) return;
+    const y = B.y + B.h - (i + 1) * rh;
+    c.save(); c.translate(B.x + B.w / 2, y + rh / 2); c.rotate(p.crook);
+    c.fillStyle = p.gold ? "#f2c14e" : i % 2 ? "#c79b6a" : "#b88a5a"; c.fillRect(-B.w / 2, -rh / 2 + 1, B.w, rh - 2); c.restore();
+  });
+  nails.forEach((n) => { const y = B.y + B.h - (n.row + .5) * rh, x = n.side ? B.x + B.w - 7 : B.x + 7;
+    if (n.gold) { c.fillStyle = "rgba(255,217,122,.4)"; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); }
+    c.fillStyle = n.gold ? "#ffd24a" : "#5d5d5d"; c.beginPath(); c.arc(x, y, Math.max(2.5, Math.min(4, rh * .35)), 0, 7); c.fill(); });
+  // medal shelf on top of the cabinet
+  const topY = B.y + B.h - Math.max(planks.length, 1) * rh;
+  c.fillStyle = "#7a5233"; c.fillRect(B.x - 8, topY - 6, B.w + 16, 6);
+  const n = medals.length, sp = 22, per = Math.max(1, Math.floor((B.w + 10) / sp));
+  medals.forEach((m, i) => { const row = Math.floor(i / per), k = i % per, inRow = Math.min(per, n - row * per), x = B.x + B.w / 2 + (k - (inRow - 1) / 2) * sp, y = topY - 16 - row * 26;
+    const k2 = final ? 1 : clamp(m.t / .6, 0, 1), yy = lerp(h * .1, y, k2), s = final ? 1 : 1 + Math.sin(Math.min(1, m.t) * Math.PI) * .4;
+    c.fillStyle = m.kind === "nail" ? "#6aa0e0" : "#d9534f"; c.fillRect(x - 4, yy - 12 * s, 3, 8 * s); c.fillRect(x + 1, yy - 12 * s, 3, 8 * s);
+    c.fillStyle = "#ffd24a"; c.beginPath(); c.arc(x, yy, 7 * s, 0, 7); c.fill(); c.strokeStyle = "#c78a1d"; c.lineWidth = 1.5; c.stroke(); });
+  return { B, rh };
+}
+function draw(now) {
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#9fd3e8"); sky.addColorStop(1, "#f5e6c8"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const { B, rh } = drawScene(g, W, H, now, false);
+  const groundY = H * .74 - 10, live = ph !== "intro" && ph !== "end";
+  if (st === "sq" || !live) {
+    const mastX = W * .1, armY = H * .14, topY = armY + 30, hookX = W * .3;
+    g.fillStyle = "#e0a63a"; g.fillRect(mastX - 6, armY, 12, H * .74 - armY); g.fillRect(mastX - 6, armY - 6, W * .26, 10);
+    const hy = lerp(topY, groundY - 16, hook), sx = hookX + Math.sin(swing) * 30;
+    g.strokeStyle = "#555"; g.lineWidth = 2; g.beginPath(); g.moveTo(hookX, armY + 4); g.lineTo(sx, hy); g.stroke();
+    g.strokeStyle = "#444"; g.lineWidth = 4; g.beginPath(); g.arc(sx, hy + 6, 7, 0, Math.PI); g.stroke();
+    g.fillStyle = "#b88a5a"; for (let i = 0; i < 3; i++) g.fillRect(hookX - 40, groundY - i * 8, 80, 7);
+    if (carrying) { g.save(); g.translate(sx, hy + 18); g.rotate(swing * .6); if (carrying.gold) { g.fillStyle = "rgba(255,240,180,.6)"; g.fillRect(-44, -8, 88, 17); } g.fillStyle = carrying.gold ? "#f2c14e" : "#c79b6a"; g.fillRect(-40, -4, 80, 9); g.restore(); }
+    flying.forEach((f) => { if (f.t >= .5) return; const p = planks[f.row], k = f.t / .5, ty = B.y + B.h - (f.row + 1) * rh;
+      const x = lerp(sx, B.x + B.w / 2, k), y = lerp(topY + 18, ty, k) - Math.sin(k * Math.PI) * 40; g.fillStyle = p.gold ? "#f2c14e" : "#c79b6a"; g.fillRect(x - 40, y - 4, 80, 9); });
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(8, topY, 10, groundY - topY); g.fillStyle = "#9ff0cf"; g.fillRect(8, topY, 10, (groundY - topY) * hook);
+  } else if (reps < target) {
+    // hammer next to the nail it is about to hit
+    const row = planks.length ? nails.length % planks.length : 0, side = nails.length % 2, y = B.y + B.h - (row + .5) * rh, x = side ? B.x + B.w - 7 : B.x + 7, dir = side ? 1 : -1;
+    g.fillStyle = cur && cur.slow ? "#ffd24a" : "#9a9a9a"; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+    g.save(); g.translate(x + dir * 46, y + 8); g.scale(dir, 1); g.rotate(-.2 - arm * 1.1 + strike * .9);
+    g.fillStyle = "#8a5a33"; g.fillRect(-4, -62, 8, 62); g.fillStyle = "#555"; g.fillRect(-16, -76, 32, 16); g.restore();
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(8, H * .2, 10, H * .5); g.fillStyle = "#9ff0cf"; g.fillRect(8, H * .2, 10, H * .5 * arm);
+  }
+  strike = Math.max(0, strike - .08);
+}
+
+// ---------- loop ----------
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(.1, (now - lastT) / 1000) * (testMode ? (window.__speed || 1) : 1); lastT = now;
+  if (running && !paused) { track(now); tick(dt, now); }
+  flying.forEach((f) => (f.t += dt)); medals.forEach((m) => (m.t += dt));
+  swingV += (-swing * 18 - swingV * 2.2) * dt; swing += swingV * dt;
+  draw(now); requestAnimationFrame(loop);
+}
+function tick(dt, now) {
+  if (ph === "calib") {
+    if (visible(now) && (testMode || body.sh != null)) { calT += dt; if (calT > 1.2) { calib = { nose: body.nose ? body.nose.y : 0, sh: body.sh, sw: body.sw || 120 }; ph = "play"; S.say("好！慢慢蹲下去。"); msg("慢慢蹲下去，钩子会跟着你下去", "数 2 下蹲下去，出金木板"); } }
+    else { calT = 0; if (!visible(now)) msg("还看不到你，退后一点，让镜头拍到头和肩膀", "一直不行的话，点「这组做完了」"); }
+    return;
+  }
+  if (ph === "beatwait") { if (S.voiceIdle()) { ph = "beat"; beat = { t: 0, k: -1, start: 0, pushed: false }; } return; }
+  if (ph === "beat" && st === "sq") {
+    beat.t += dt; const rep = Math.floor(beat.t / 3), p = beat.t % 3, key = rep * 2 + (p >= 2 ? 1 : 0);
+    if (reps >= target) return;
+    prevHook = hook; hook = p < 2 ? p / 2 : 1 - (p - 2);
+    if (key !== beat.k) { beat.k = key; if (p < 2) { S.say(rep === 0 ? "慢慢下" : `${rep + 1}，下`, true); downStart = now; } else S.say("起", true); }
+    if (!down && hook > .8) onGrab(now); if (down && p >= 2.7) onPlace();
+    return;
+  }
+  if (ph === "beat" && st === "pu") {
+    if (reps >= target) return;
+    const slow = SLOW.has(reps) && reps < target, dn = slow ? 4 : 2, per = dn + 1;
+    beat.t += dt; const p = beat.t - beat.start;
+    if (beat.k === -1) { beat.k = 0; cur = { slow }; if (slow) { S.say("慢动作！数 4 下，慢慢靠近", true); msg("慢动作！数 4 下慢慢靠近墙", "这一颗是金钉子"); } else S.say(reps === 0 ? "靠近" : `${reps + 1}，靠近`, true); }
+    arm = p < dn ? p / dn : 1 - (p - dn);
+    if (slow && beat.k >= 0 && beat.k < 3 && p >= beat.k + 1) { beat.k++; S.say(String(beat.k + 1), true); }
+    if (p >= dn && !beat.pushed) { beat.pushed = true; S.say("推", true); }
+    if (p >= per) { arm = 0; onStrike(slow); beat.start = beat.t; beat.k = -1; beat.pushed = false; cur = null; }
+    return;
+  }
+  if (ph !== "play") return;
+  if (!visible(now)) { lostT += dt; if (lostT > 1.5) { down = false; carrying = null; } if (lostT > 2) msg("暂时看不到你", "照常做就行，做完点「这组做完了」自己报数"); return; }
+  lostT = 0;
+  dBuf.push(drop()); if (dBuf.length > 7) dBuf.shift();
+  const d = [...dBuf].sort((a, b) => a - b)[dBuf.length >> 1]; prevHook = hook; hook = lerp(hook, clamp((d - .03) / .25, 0, 1), .35);
+  const v = (hook - prevHook) / Math.max(dt, .001);
+  if (carrying) {
+    if (d > carrying.maxD) { carrying.maxD = d; carrying.maxAt = now; }
+    else if (!carrying.judged && d < carrying.maxD - .04) { carrying.judged = true; if ((carrying.maxAt - downStart) / 1000 >= 1.2) makeGold(); }
+    if (carrying.judged) carrying.up = Math.max(carrying.up, -v);
+    if (v < -2.5) swingV += (swing >= 0 ? 1 : -1) * Math.min(4, -v) * dt * 8;
+  }
+  if (!down && d > TOP && downStart === 0) downStart = now;
+  if (d <= TOP && !down) downStart = 0;
+  if (!down && d > GRAB) onGrab(now);
+  else if (down && d < TOP) { if (now - lastPlaceAt >= 1000) { lastPlaceAt = now; onPlace(); } else { down = false; carrying = null; } downStart = 0; }
+}
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+async function begin(cam) {
+  if (cam) { const ok = testMode || (await openCamera()); if (!ok) { alert("摄像头没打开，先跟着声音玩吧。"); cam = false; } }
+  useCam = cam; $("intro").hidden = true; running = true; startedAt = Date.now(); si = 0; startSet();
+}
+$("camBtn").onclick = () => begin(true); $("voiceBtn").onclick = () => begin(false);
+$("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
+function pause() { if (!running || paused || ph === "end") return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; lastT = performance.now();
+  if (ph === "beat") { ph = "beatwait"; down = false; carrying = null; arm = 0; if (st === "sq") beat.t = Math.floor(beat.t / 3) * 3; } };
+$("endBtn").onclick = () => { $("pauseScreen").hidden = true; paused = false; endingNow = true; if (["play", "beat", "beatwait", "calib"].includes(ph) && reps > 0) endSet(); else finish(); };
+window.__fg = { get ph() { return ph; }, get st() { return st; }, get reps() { return reps; }, get si() { return si; }, get gold() { return goldCount(); }, get streak() { return bestStreak; }, get plan() { return plan; } };
+</script>
+</body>
+</html>

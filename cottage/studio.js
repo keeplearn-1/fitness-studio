@@ -113,7 +113,7 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.10a";
+  const VERSION = "v12.10b";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
@@ -132,8 +132,10 @@
     { id: "boxing", name: "克里拳馆", href: "boxing/", min: 3, kind: "cardio", what: "跟节奏出拳" },
     { id: "dance", name: "克里跳操房", href: "dance/", min: 3, kind: "cardio", what: "原地踏步 + 跟节拍拍手、出拳、开合" },
     { id: "videos", name: "跟练视频", href: "videos/", min: 4, kind: "cardio", what: "挑一首博主的短跟练操" },
-    { id: "squat", name: "吊木板（深蹲）", href: "play/", min: 3, kind: "strength", pattern: "squat", what: "慢蹲出金木板" },
-    { id: "push", name: "敲钉子（扶墙推）", href: "play-push/", min: 3, kind: "strength", pattern: "push", needs: ["wall"], what: "慢靠近出金钉子" },
+    { id: "forge", name: "金牌制造局", href: "forge/", min: 4, kind: "strength", pattern: "squat", what: "深蹲 + 扶墙推轮着来，慢动作出金牌" },
+    // old single-station versions, kept so saved chains still resolve; not offered any more
+    { id: "squat", name: "吊木板（深蹲）", href: "play/", min: 3, kind: "strength", pattern: "squat", what: "慢蹲出金木板", hidden: true },
+    { id: "push", name: "敲钉子（扶墙推）", href: "play-push/", min: 3, kind: "strength", pattern: "push", needs: ["wall"], what: "慢靠近出金钉子", hidden: true },
     { id: "cool", name: "放松", href: "gentle/?m=cool", min: 2, kind: "cool", what: "转体、拉伸、慢呼吸" },
   ];
   S.block = (id) => S.BLOCKS.find((b) => b.id === id);
@@ -201,14 +203,12 @@
     { id: "boxing", name: "克里拳馆", href: "boxing/", goal: "有氧 · 肩臂 · 核心转体", time: "一局约 2 分半", tags: ["cardio", "upper", "short"], emoji: "🥊", color: "#ff8a5c", gear: "不跳；镜头正面可选，不开就跟口令打。", steps: ["卡片落进框里那一下出拳", "节奏五档自己调，中途能暂停", "连击越高，场子越热闹"] },
     { id: "dance", name: "克里跳操房", href: "dance/", goal: "有氧 · 全身", time: "一首约 2 / 4 分钟", tags: ["cardio", "upper", "short"], emoji: "💃", color: "#b48cff", gear: "原地踏步不跳；镜头只拍上半身，可不开。", steps: ["克里小人示范，左蓝右橙", "暖身操：热身强度", "燃脂拳击操：会喘"] },
     { id: "videos", name: "跟练视频", href: "videos/", goal: "有氧 · 跟着博主练", time: "一首几分钟", tags: ["cardio", "follow", "short"], emoji: "📺", color: "#ff6f91", gear: "跟不上就原地踏步，量力而行。", steps: ["刘畊宏的暖身、肩颈、踢腿、慢节奏操", "也能加你自己找的视频", "跟完说实际跟了多少"] },
-    { id: "squat", name: "吊木板", href: "play/", goal: "下肢 · 深蹲", time: "约 3 分钟", tags: ["leg"], emoji: "🪵", color: "#d79a5a", gear: "最好开镜头；身后可放椅子保护。", steps: ["蹲下钩子下去，站起来吊上墙", "慢慢蹲出金木板", "起太猛木板会歪"] },
-    { id: "push", name: "敲钉子", href: "play-push/", goal: "上肢推 · 扶墙推", time: "约 3 分钟", tags: ["upper"], needs: ["wall"], emoji: "🔨", color: "#9aa7b8", gear: "需要一面空墙；跟着声音做。", steps: ["每推回来一次敲一颗钉子", "听到「慢动作」数 4 下靠近墙", "金钉子在等你"] },
     { id: "warm", name: "热身", href: "gentle/?m=warm", goal: "热身 · 关节活动", time: "约 2 分钟", tags: ["short"], emoji: "🌤️", color: "#ffc24a", gear: "原地就行。", steps: ["踏步、绕肩、髋部画圈", "轻轻半蹲", "身体暖起来再开练"] },
     { id: "cool", name: "放松", href: "gentle/?m=cool", goal: "放松 · 拉伸", time: "约 2 分钟", tags: ["short"], art: "rest", emoji: "🌙", color: "#7fc7d9", gear: "站着就能做。", steps: ["慢慢走，心跳降下来", "肩背、大腿前侧拉一拉", "呼气长一点"] },
     { id: "full", name: "全身基础课", href: "full-body/", goal: "力量 · 六类动作都练到", time: "5 / 10 / 20 分钟", tags: ["course", "leg", "upper", "core"], art: "full", emoji: "🏋️", color: "#6fbf73", gear: "按今天的情况自动换动作版本。", steps: ["蹲、髋铰链、单腿、推、拉、核心", "两两交替，一个练一个歇", "轻松了才加量"] },
     { id: "a", name: "小岛晨间配送", href: "../morning-delivery/", goal: "下肢 · 上肢推力", time: "8–12 分钟", tags: ["course", "leg", "upper"], needs: ["wall"], art: "delivery", emoji: "📦", color: "#e0a050", gear: "需要一面稳固的墙；坐站版另需稳固椅子。", steps: ["动作教学与热身", "深蹲或坐站、扶墙推", "按实际完成量确认"] },
     { id: "office", name: "办公室急件", href: "../office-quick/", goal: "短时身体活动", time: "2–3 分钟", tags: ["course", "short"], needs: ["chair", "desk"], art: "office", emoji: "✉️", color: "#7aa6d8", gear: "不用镜头；需要稳固椅子和桌子。", steps: ["看动作说明", "坐站、扶桌推、提踵、夹背", "按实际完成报数"] },
-    { id: "forge", name: "金牌制造局", soon: true, goal: "下肢 · 推 · 动作质量", time: "—", tags: ["leg", "upper"], emoji: "🏅", color: "#e3b341", steps: ["吊木板和敲钉子合成一个工坊", "动作越稳成品越精"] },
+    { id: "forge", name: "金牌制造局", href: "forge/", goal: "下肢 + 上肢推 · 深蹲、扶墙推", time: "约 4–8 分钟", tags: ["leg", "upper"], emoji: "🏅", color: "#e3b341", gear: "最好开镜头（深蹲那组用）；推墙需要一面空墙，没有就只做深蹲。", steps: ["吊木板（深蹲）和敲钉子（扶墙推）轮着来", "慢慢蹲、慢慢靠近墙，出金木板、金钉子", "每个金的换一枚金牌，摆上陈列柜", "连着 3 个金的，柜子会亮"] },
     { id: "row", name: "划船赛", soon: true, goal: "上肢拉 · 背部", time: "—", tags: ["upper"], emoji: "🚣", color: "#4fb3bf", steps: ["配弹力带，跟着节奏划"] },
     { id: "wobble", name: "摇摇研究所", soon: true, goal: "平衡 · 身体控制", time: "—", tags: ["balance"], art: "balance", emoji: "⚖️", color: "#a08bd6", steps: ["单腿站，托盘别晃"] },
     { id: "corecore", name: "站着练腹（跳操房新曲）", soon: true, goal: "核心", time: "—", tags: ["core", "cardio"], art: "core", emoji: "🔥", color: "#f07a5a", steps: ["对侧膝盖碰手肘，不用趴地上"] },
