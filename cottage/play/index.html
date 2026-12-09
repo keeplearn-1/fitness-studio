@@ -110,7 +110,7 @@ function drop() {
 // ---------- game state ----------
 // hook: 0 = top, 1 = bottom. A rep = go down past GRAB (hook reaches the plank) then back up past TOP (plank goes on the wall).
 const GRAB = .15, TOP = .07;
-let ph = "intro", set = 0, reps = 0, hook = 0, prevHook = 0, down = false, downStart = 0, descent = 0, carrying = null, swing = 0, swingV = 0;
+let dBuf = [], lastPlaceAt = -1e9, ph = "intro", set = 0, reps = 0, hook = 0, prevHook = 0, down = false, downStart = 0, descent = 0, carrying = null, swing = 0, swingV = 0;
 let planks = [], flying = [], gold = 0, crooked = 0, steady = 0, paused = false, running = false, t = 0, lostT = 0, startedAt = 0, windDone = false, wind = null, choice = null, results = [], beat = null, calT = 0;
 const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
 function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
@@ -280,7 +280,8 @@ function tick(dt, now) {
   if (ph !== "play") return;
   if (!visible(now)) { lostT += dt; if (lostT > 1.5) { down = false; carrying = null; } if (lostT > 2) msg("暂时看不到你", "照常做就行，做完点「这组做完了」自己报数"); return; }
   lostT = 0;
-  const d = drop(); prevHook = hook; hook = lerp(hook, clamp((d - .03) / .25, 0, 1), .35);
+  dBuf.push(drop()); if (dBuf.length > 7) dBuf.shift();
+  const d = [...dBuf].sort((a, b) => a - b)[dBuf.length >> 1]; prevHook = hook; hook = lerp(hook, clamp((d - .03) / .25, 0, 1), .35);
   const v = (hook - prevHook) / Math.max(dt, .001);
   if (carrying) {
     if (d > carrying.maxD) { carrying.maxD = d; carrying.maxAt = now; }
@@ -292,7 +293,7 @@ function tick(dt, now) {
   if (!down && d > TOP && downStart === 0) downStart = now;
   if (d <= TOP && !down) downStart = 0;
   if (!down && d > GRAB) onGrab(now);
-  else if (down && d < TOP) { onPlace(); downStart = 0; }
+  else if (down && d < TOP) { if (now - lastPlaceAt >= 1000) { lastPlaceAt = now; onPlace(); } else { down = false; carrying = null; } downStart = 0; }
 }
 requestAnimationFrame(loop);
 
