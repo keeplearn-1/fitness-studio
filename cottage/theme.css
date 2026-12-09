@@ -1,0 +1,34 @@
+/* Shared "island" look for the training room's start / pause / end screens and plain pages.
+   Matches Nova's V2.1: warm paper cards, brown edges, gold buttons. The game play itself keeps its own colours. */
+.warm .panel, .warm .story, .warm-page .box, .warm-page .card, .warm-play .box {
+  background: linear-gradient(145deg, #fffbed, #ffefd1 65%, #ffe1af) !important;
+  border: 2px solid #a9743d !important; border-radius: 22px !important;
+  box-shadow: inset 0 0 0 4px #fff6df, inset 0 0 0 6px #e8bd81, 0 4px 0 #9a622c55, 0 8px 22px #50311524 !important;
+  color: #60371f !important;
+}
+.warm .panel *, .warm-page .box *, .warm-page .card *, .warm-play .box * { color: inherit; }
+.warm .panel h1, .warm .panel h2, .warm-page h1, .warm-play h1, .warm-play h2 { color: #60371f !important; text-shadow: 2px 2px #fff3c7 !important; }
+.warm .panel b, .warm-page .box b, .warm-page .box h3, .warm-play .box b { color: #8a4f1e !important; }
+.warm .panel .tiny, .warm .panel .note, .warm-page .note, .warm-play .note { color: #906b4c !important; opacity: 1 !important; }
+.warm .panel .record, .warm-page .record { color: #3f8a3a !important; }
+.warm .panel .btn, .warm-page .btn, .warm-play .btn {
+  background: linear-gradient(#ffe887, #ffc43d) !important; color: #60371f !important;
+  border: 2px solid #c78a1d !important; box-shadow: inset 0 2px 0 #fff, 0 3px 0 #ae73385c !important; font-weight: 800 !important;
+}
+.warm .panel .btn.ghost, .warm-page .btn.ghost, .warm-play .btn.ghost {
+  background: linear-gradient(#fff8e5, #f6ddb0) !important; border-color: #bb7b26 !important;
+}
+.warm .panel input[type=range] { accent-color: #c78a1d; }
+.warm .panel .tracks button, .warm .panel .row button, .warm .panel .moves div, .warm-page .chips button, .warm-play .choices button {
+  background: linear-gradient(#fffdf5, #f7e8cb) !important; border: 1.5px solid #c89c68 !important; color: #60371f !important;
+}
+.warm .panel .tracks button.on, .warm .panel .row button.on, .warm-page .chips button.on { background: linear-gradient(#ffe887, #ffc43d) !important; border-color: #c78a1d !important; }
+.warm .screen { background: rgba(120, 185, 243, .55) !important; }
+.warm-page, .warm-play .screen { background: linear-gradient(#78b9f3, #d5edff 55%, #b4e6e5) !important; color: #60371f !important; }
+.warm-page .wrap, .warm-page h1 { color: #60371f !important; }
+.warm-page input { background: #fffdf5 !important; color: #60371f !important; border: 1.5px solid #c89c68 !important; }
+.warm-play .screen h2 { color: #60371f !important; }
+.warm-play .story { background: #fffdf5 !important; }
+/* the little stick-figure demos are drawn in light colours: give them a dark stage */
+.warm .panel canvas[data-demo] { background: #2b2244 !important; border-radius: 12px; }
+.warm .panel canvas[data-icon] { background: transparent !important; }

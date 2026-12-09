@@ -113,7 +113,7 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.9k";
+  const VERSION = "v12.10a";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
@@ -149,9 +149,9 @@
       const c = S.chain.activeFor(id); if (!c || !el) return false;
       const last = c.i >= c.list.length - 1, nb = last ? null : S.block(c.list[c.i + 1]);
       const box = document.createElement("div");
-      box.style.cssText = "text-align:left;background:rgba(159,240,207,.12);border:1px solid rgba(159,240,207,.5);border-radius:14px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.7;max-width:420px;width:100%;color:#fff8ec";
+      box.style.cssText = "text-align:left;background:#fffdf3;border:2px solid #c89c68;border-radius:16px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.7;max-width:420px;width:100%;color:#60371f";
       box.innerHTML = `<b>今日组合 · 第 ${c.i + 1}/${c.list.length} 块完成</b><br>${last ? "全部做完了！" : `下一块：${nb.name}（约 ${nb.min} 分钟）<br><span style="opacity:.8;font-size:13px"><span data-n>8</span> 秒后自动开始</span>`}`;
-      const mk = (t, ghost, fn) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:transparent;color:#fff8ec;border:1px solid rgba(255,230,170,.4)" : "background:linear-gradient(#ffe39a,#f2b64e);color:#4a2c00;border:none;font-weight:700"}`; b.onclick = fn; box.appendChild(b); return b; };
+      const mk = (t, ghost, fn) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:linear-gradient(#fff8e5,#f6ddb0);color:#60371f;border:2px solid #bb7b26" : "background:linear-gradient(#ffe887,#ffc43d);color:#60371f;border:2px solid #c78a1d;font-weight:800"}`; b.onclick = fn; box.appendChild(b); return b; };
       let timer = null;
       const go = () => { clearInterval(timer); c.i++; S.store.set("studioChain", c); location.href = S.blockUrl(nb); };
       const done = () => { clearInterval(timer); c.i++; c.done = true; S.store.set("studioChain", c); location.href = new URL("today/?done=1", ROOT).href; };
@@ -174,15 +174,15 @@
   S.confirmCardio = (el, maxMin, done) => {
     maxMin = Math.max(0, Math.round(maxMin * 10) / 10);
     const box = document.createElement("div");
-    box.style.cssText = "text-align:left;background:rgba(255,255,255,.07);border:1px solid rgba(255,230,170,.4);border-radius:14px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.6;max-width:420px;width:100%;color:#fff8ec";
+    box.style.cssText = "text-align:left;background:#fffdf3;border:2px solid #c89c68;border-radius:16px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.6;max-width:420px;width:100%;color:#60371f";
     box.innerHTML = `<b>刚才实际跟着动了多少？</b><br><span style="font-size:13px;opacity:.8">游戏计了约 ${maxMin} 分钟，这是最多能记的。只记你确认的。</span>`;
-    const btn = (t, ghost) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:transparent;color:#fff8ec;border:1px solid rgba(255,230,170,.4)" : "background:linear-gradient(#ffe39a,#f2b64e);color:#4a2c00;border:none;font-weight:700"}`; box.appendChild(b); return b; };
+    const btn = (t, ghost) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:linear-gradient(#fff8e5,#f6ddb0);color:#60371f;border:2px solid #bb7b26" : "background:linear-gradient(#ffe887,#ffc43d);color:#60371f;border:2px solid #c78a1d;font-weight:800"}`; box.appendChild(b); return b; };
     const finish = (m) => { box.innerHTML = m > 0 ? `<b>记下了：有氧约 ${m} 分钟</b>` : "<b>好，这次不算有氧。</b>"; done(m); };
     btn(`全程都跟着动了（约 ${maxMin} 分钟）`).onclick = () => finish(maxMin);
     btn("跟了一部分", true).onclick = () => {
       let v = Math.max(.5, Math.round(maxMin / 2 * 2) / 2);
-      box.innerHTML = '<b>大概跟了几分钟？</b><div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0"><button data-k="-">−</button><b data-v style="font-size:30px;color:#ffd97a;min-width:70px;text-align:center"></b><button data-k="+">＋</button></div>';
-      box.querySelectorAll("[data-k]").forEach((b) => { b.style.cssText = "width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,230,170,.4);background:rgba(255,255,255,.08);color:#fff8ec;font-size:22px"; });
+      box.innerHTML = '<b>大概跟了几分钟？</b><div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0"><button data-k="-">−</button><b data-v style="font-size:30px;color:#b06a1a;min-width:70px;text-align:center"></b><button data-k="+">＋</button></div>';
+      box.querySelectorAll("[data-k]").forEach((b) => { b.style.cssText = "width:46px;height:46px;border-radius:50%;border:2px solid #c89c68;background:#fff8e5;color:#60371f;font-size:22px"; });
       const show = () => (box.querySelector("[data-v]").textContent = v + " 分");
       box.querySelector('[data-k="-"]').onclick = () => { v = Math.max(.5, v - .5); show(); };
       box.querySelector('[data-k="+"]').onclick = () => { v = Math.min(maxMin, v + .5); show(); };
@@ -191,4 +191,27 @@
     btn("没怎么跟（不算有氧）", true).onclick = () => finish(0);
     el.appendChild(box);
   };
+})();
+
+// ---------- the training-room catalog: one list for the room's cards (and for Nova's island, if it wants to read it) ----------
+// tags: cardio / leg / upper / core / balance / short / follow / course.  art: an image in cottage/img (or a placeholder tile).
+(function () {
+  const S = window.Studio; if (!S) return;
+  S.CATALOG = [
+    { id: "boxing", name: "克里拳馆", href: "boxing/", goal: "有氧 · 肩臂 · 核心转体", time: "一局约 2 分半", tags: ["cardio", "upper", "short"], emoji: "🥊", color: "#ff8a5c", gear: "不跳；镜头正面可选，不开就跟口令打。", steps: ["卡片落进框里那一下出拳", "节奏五档自己调，中途能暂停", "连击越高，场子越热闹"] },
+    { id: "dance", name: "克里跳操房", href: "dance/", goal: "有氧 · 全身", time: "一首约 2 / 4 分钟", tags: ["cardio", "upper", "short"], emoji: "💃", color: "#b48cff", gear: "原地踏步不跳；镜头只拍上半身，可不开。", steps: ["克里小人示范，左蓝右橙", "暖身操：热身强度", "燃脂拳击操：会喘"] },
+    { id: "videos", name: "跟练视频", href: "videos/", goal: "有氧 · 跟着博主练", time: "一首几分钟", tags: ["cardio", "follow", "short"], emoji: "📺", color: "#ff6f91", gear: "跟不上就原地踏步，量力而行。", steps: ["刘畊宏的暖身、肩颈、踢腿、慢节奏操", "也能加你自己找的视频", "跟完说实际跟了多少"] },
+    { id: "squat", name: "吊木板", href: "play/", goal: "下肢 · 深蹲", time: "约 3 分钟", tags: ["leg"], emoji: "🪵", color: "#d79a5a", gear: "最好开镜头；身后可放椅子保护。", steps: ["蹲下钩子下去，站起来吊上墙", "慢慢蹲出金木板", "起太猛木板会歪"] },
+    { id: "push", name: "敲钉子", href: "play-push/", goal: "上肢推 · 扶墙推", time: "约 3 分钟", tags: ["upper"], needs: ["wall"], emoji: "🔨", color: "#9aa7b8", gear: "需要一面空墙；跟着声音做。", steps: ["每推回来一次敲一颗钉子", "听到「慢动作」数 4 下靠近墙", "金钉子在等你"] },
+    { id: "warm", name: "热身", href: "gentle/?m=warm", goal: "热身 · 关节活动", time: "约 2 分钟", tags: ["short"], emoji: "🌤️", color: "#ffc24a", gear: "原地就行。", steps: ["踏步、绕肩、髋部画圈", "轻轻半蹲", "身体暖起来再开练"] },
+    { id: "cool", name: "放松", href: "gentle/?m=cool", goal: "放松 · 拉伸", time: "约 2 分钟", tags: ["short"], art: "rest", emoji: "🌙", color: "#7fc7d9", gear: "站着就能做。", steps: ["慢慢走，心跳降下来", "肩背、大腿前侧拉一拉", "呼气长一点"] },
+    { id: "full", name: "全身基础课", href: "full-body/", goal: "力量 · 六类动作都练到", time: "5 / 10 / 20 分钟", tags: ["course", "leg", "upper", "core"], art: "full", emoji: "🏋️", color: "#6fbf73", gear: "按今天的情况自动换动作版本。", steps: ["蹲、髋铰链、单腿、推、拉、核心", "两两交替，一个练一个歇", "轻松了才加量"] },
+    { id: "a", name: "小岛晨间配送", href: "../morning-delivery/", goal: "下肢 · 上肢推力", time: "8–12 分钟", tags: ["course", "leg", "upper"], needs: ["wall"], art: "delivery", emoji: "📦", color: "#e0a050", gear: "需要一面稳固的墙；坐站版另需稳固椅子。", steps: ["动作教学与热身", "深蹲或坐站、扶墙推", "按实际完成量确认"] },
+    { id: "office", name: "办公室急件", href: "../office-quick/", goal: "短时身体活动", time: "2–3 分钟", tags: ["course", "short"], needs: ["chair", "desk"], art: "office", emoji: "✉️", color: "#7aa6d8", gear: "不用镜头；需要稳固椅子和桌子。", steps: ["看动作说明", "坐站、扶桌推、提踵、夹背", "按实际完成报数"] },
+    { id: "forge", name: "金牌制造局", soon: true, goal: "下肢 · 推 · 动作质量", time: "—", tags: ["leg", "upper"], emoji: "🏅", color: "#e3b341", steps: ["吊木板和敲钉子合成一个工坊", "动作越稳成品越精"] },
+    { id: "row", name: "划船赛", soon: true, goal: "上肢拉 · 背部", time: "—", tags: ["upper"], emoji: "🚣", color: "#4fb3bf", steps: ["配弹力带，跟着节奏划"] },
+    { id: "wobble", name: "摇摇研究所", soon: true, goal: "平衡 · 身体控制", time: "—", tags: ["balance"], art: "balance", emoji: "⚖️", color: "#a08bd6", steps: ["单腿站，托盘别晃"] },
+    { id: "corecore", name: "站着练腹（跳操房新曲）", soon: true, goal: "核心", time: "—", tags: ["core", "cardio"], art: "core", emoji: "🔥", color: "#f07a5a", steps: ["对侧膝盖碰手肘，不用趴地上"] },
+  ];
+  S.FILTERS = [["all", "全部"], ["cardio", "有氧"], ["leg", "下肢"], ["upper", "上肢"], ["core", "核心"], ["balance", "平衡"], ["short", "短"], ["follow", "跟练"], ["course", "整节课"]];
 })();

@@ -32,8 +32,9 @@
   .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
   .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-play">
 <canvas id="g"></canvas>
 <video id="vid" playsinline muted hidden></video>
 <div class="hud"><span class="tag" id="tag">敲钉子</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
@@ -48,7 +49,7 @@
   <button class="btn" id="voiceBtn">跟着声音开始</button>
   <p class="note">推墙时镜头还认不准，这一版先跟着声音做。</p>
   <button class="btn ghost" id="camBtn" hidden>试试摄像头（手机放在身体侧面）</button>
-  <a class="btn ghost" href="../">回训练小屋</a>
+  <a class="btn ghost" href="../">回训练室</a>
 </div>
 <div class="screen" id="camTip" hidden>
   <h2>手机放侧面</h2>
@@ -208,7 +209,7 @@ function finish() {
   $("end").innerHTML = `<h2>${results.length ? "木板钉牢了" : "今天先到这里"}</h2><canvas id="endc" width="300" height="200" style="width:300px;height:200px"></canvas>
     <div class="story"><b>莫斯</b>${gold ? `${gold} 颗金钉子，闪闪的。` : "下次听到「慢动作」，就能敲出金钉子。"}${bent ? ` ${bent} 颗弯的，我留着当纪念。` : ""}${charm ? ` 门边挂上了${C[charm]}。` : ""}</div>
     <div class="box"><b>今日身体收获</b><br>扶墙推：${results.map((r) => (r.status === "counted" ? r.value + " 个" : "做了没数")).join(" + ") || "没有记下"} · 练到胸、肩膀前侧、手臂后侧<br><span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
-    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p><div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a>`;
+    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p><div id="chainBox"></div><a class="btn ghost" href="../">回训练室</a>`;
   S.chain.renderNext($("chainBox"), "push");
   const c = $("endc").getContext("2d"); drawWall(c, 300, 200, true);
 }

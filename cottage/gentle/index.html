@@ -19,12 +19,13 @@
   .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
   .dots { display:flex; gap:6px; justify-content:center; margin:6px 0; } .dots i { width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.2); } .dots i.on { background:var(--mint); }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-page">
 <div class="wrap">
   <h1 id="title"></h1>
   <p class="why" id="sub"></p>
-  <div id="pre"><button class="btn" id="goBtn">开始</button><a class="btn ghost" href="../">回训练小屋</a></div>
+  <div id="pre"><button class="btn" id="goBtn">开始</button><a class="btn ghost" href="../">回训练室</a></div>
   <div id="run" hidden>
     <div class="dots" id="dots"></div>
     <div class="cue" id="cue"></div>
@@ -34,7 +35,7 @@
     <button class="btn ghost" id="nextBtn">下一个动作</button>
     <button class="btn ghost" id="pauseBtn">暂停</button>
   </div>
-  <div id="end" hidden><h1 id="endT"></h1><div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a></div>
+  <div id="end" hidden><h1 id="endT"></h1><div id="chainBox"></div><a class="btn ghost" href="../">回训练室</a></div>
 </div>
 <script src="../studio.js"></script>
 <script>

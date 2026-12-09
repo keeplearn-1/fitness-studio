@@ -24,8 +24,9 @@
   .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
   .tot { text-align:center; font-size:15px; margin-top:6px; }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-page">
 <div class="wrap">
   <div id="plan">
     <h1>今日组合</h1>
@@ -36,12 +37,12 @@
     <div class="box"><h3>加一块</h3><div class="chips" id="add"></div></div>
     <button class="btn" id="go">开始今日组合</button>
     <button class="btn ghost" id="reset">恢复推荐</button>
-    <a class="btn ghost" href="../">回训练小屋</a>
+    <a class="btn ghost" href="../">回训练室</a>
   </div>
   <div id="done" hidden>
     <h1>今日组合完成</h1>
     <div class="box" id="sum"></div>
-    <a class="btn" href="../">回训练小屋</a>
+    <a class="btn" href="../">回训练室</a>
   </div>
 </div>
 <script src="../studio.js"></script>
