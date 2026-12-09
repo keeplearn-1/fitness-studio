@@ -48,7 +48,7 @@
 <script>
 const S = Studio, $ = (id) => document.getElementById(id);
 const ctx = S.getContext();
-const NAME = { "cottage-boxing": "克里拳馆", "cottage-dance": "克里跳操房", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
+const NAME = { "cottage-boxing": "克里拳馆", "cottage-dance": "克里跳操房", "cottage-video": "跟练视频", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
 
 if (new URLSearchParams(location.search).has("done")) {
   // summary of everything logged since the chain started
@@ -56,7 +56,7 @@ if (new URLSearchParams(location.search).has("done")) {
   const es = S.log().filter((e) => new Date(e.at).getTime() >= since - 1000);
   const cardio = es.reduce((a, e) => a + ((e.cardio && e.cardio.activeMinutes) || 0), 0), total = es.reduce((a, e) => a + (e.minutes || 0), 0);
   $("plan").hidden = true; $("done").hidden = false;
-  $("sum").innerHTML = es.length ? `<h3>做了这些</h3>${es.map((e) => `· ${NAME[e.activity] || e.activity}${e.moves && e.moves.length ? `：${e.moves.map((m) => `${m.sets} 组${m.reps ? `共 ${m.reps} 个` : ""}`).join("、")}` : ""}${e.cardio && e.cardio.score != null ? `：${e.cardio.score} 分` : ""}`).join("<br>")}
+  $("sum").innerHTML = es.length ? `<h3>做了这些</h3>${es.map((e) => `· ${NAME[e.activity] || e.activity}${e.moves && e.moves.length ? `：${e.moves.map((m) => `${m.sets} 组${m.reps ? `共 ${m.reps} 个` : ""}`).join("、")}` : ""}${e.cardio && e.cardio.name ? `：${e.cardio.name}` : ""}${e.cardio && e.cardio.score != null ? `：${e.cardio.score} 分` : ""}`).join("<br>")}
     <br><br>总共约 ${total} 分钟${cardio ? `，其中有氧约 ${Math.round(cardio * 10) / 10} 分钟` : ""}。<br><span class="note">只记你做了、确认过的。每周有氧目标累计 150 分钟，力量每周至少两次。</span>` : "这次没有记下完成的块，没关系，改天再来。";
 } else {
   if (!S.contextIsToday(ctx)) location.replace("../");

@@ -59,7 +59,7 @@
   <div class="tracks" id="tracks"></div>
   <div class="moves" id="moveList"></div>
   <p style="font-size:14px">动作到位、踩在拍子上就算；手不用碰到哪里，宁可慢也别甩。</p>
-  <p>时长</p><div class="row" id="lenRow"><button data-v="short">约 2 分半</button><button data-v="long">约 4 分钟</button></div>
+  <p>时长</p><div class="row" id="lenRow"><button data-v="short">约 2 分钟</button><button data-v="long">约 4 分半</button></div>
   <p>节奏：<b id="tempoName">中</b><br><input id="tempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
   <p id="best" class="record"></p>
   <button class="btn" id="camBtn">开摄像头开始</button>
@@ -97,18 +97,19 @@ const MOVES = {
   open: { name: "手臂开合", how: "两手往两边打开到肩膀高度，再收回胸前", col: "#7fd6ff", lane: 1 },
 };
 // a track is a list of sections, each a number of eights; "every" = beats per move. Feet march the whole time.
+// a track: sections in eights. Every judged section starts with one eight of "watch Keli" (no notes).
+// moves land every 2 beats (about once a second at 120 BPM); feet march the whole time.
 const TRACKS = [
-  { id: "t1", name: "第一首 · 拍手出拳", sub: "举手拍、左右拳、手臂开合", bpm: 120, key: [0, 3, 5, 7, 10],
-    intro: [{ m: "march", e: 2, say: "先踏步，跟上拍子" }, { m: "clap", e: 2, every: 2, say: "举手拍！" }],
+  { id: "t1", name: "第一首 · 拍手出拳", sub: "举手拍、左右拳、手臂开合，慢慢来", bpm: 120, key: [0, 3, 5, 7, 10],
+    intro: [{ m: "march", e: 3, say: "先原地踏步，跟上拍子" }, { m: "clap", e: 4, say: "举手拍" }],
     body: [
-      { m: "pl,pr", e: 2, every: 1, say: "出拳！左右左右" },
-      { m: "march", e: 1, say: "踏步，缓一缓" },
-      { m: "open", e: 2, every: 2, say: "手臂打开！" },
-      { m: "pl,pr,clap", e: 2, every: [1, 1, 2], say: "左拳右拳，举手拍" },
-      { m: "pl,pr", e: 2, every: 1, say: "再快一点，出拳！" },
-      { m: "open,clap", e: 2, every: 2, say: "打开，拍手" },
+      { m: "pl,pr", e: 4, say: "左右出拳" },
+      { m: "march", e: 2, say: "踏步，缓一缓" },
+      { m: "open", e: 4, say: "手臂打开" },
+      { m: "clap,open", e: 4, say: "拍手，打开" },
+      { m: "pl,pr", e: 4, say: "再来出拳" },
     ],
-    outro: [{ m: "march", e: 2, say: "慢慢踏步，呼吸" }, { m: "clap", e: 1, every: 4, say: "最后几下，慢慢拍" }] },
+    outro: [{ m: "march", e: 2, say: "慢慢踏步，呼吸" }, { m: "clap", e: 2, every: 4, say: "最后慢慢拍" }] },
 ];
 const SHOUTS = ["就是这样！", "核心收紧！", "汗水在为你鼓掌！", "跟上了，漂亮！", "手臂再打开一点！", "呼吸别憋着！", "你比刚才更稳了！", "最后冲一下！"];
 const TEMPO_STEPS = [0.82, 0.91, 1, 1.08, 1.17], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
@@ -121,7 +122,7 @@ function renderStart() {
   TRACKS.forEach((t) => { const b = document.createElement("button"); b.className = t === track ? "on" : ""; b.innerHTML = `<b>${t.name}</b><span>${t.sub}</span>`; b.onclick = () => { track = t; renderStart(); }; $("tracks").appendChild(b); });
   const soon = document.createElement("button"); soon.disabled = true; soon.innerHTML = "<b>更多曲目</b><span>拳击操、毽子上身版、扩胸操……陆续解锁</span>"; $("tracks").appendChild(soon);
   const used = new Set([...track.intro, ...track.body, ...track.outro].flatMap((s) => s.m.split(",")));
-  $("moveList").innerHTML = [...used].map((k) => `<div><b style="color:${MOVES[k].col}">${MOVES[k].name}</b>${MOVES[k].how}</div>`).join("");
+  $("moveList").innerHTML = [...used].map((k) => `<div><canvas data-demo="${k}" width="120" height="130" style="width:90px;height:98px;display:block;margin:0 auto"></canvas><b style="color:${MOVES[k].col}">${MOVES[k].name}</b>${MOVES[k].how}</div>`).join("");
   document.querySelectorAll("#lenRow button").forEach((b) => { b.classList.toggle("on", b.dataset.v === lenSel); b.onclick = () => { lenSel = b.dataset.v; S.store.set("danceLen", lenSel); renderStart(); }; });
   $("best").textContent = bestOf() ? "这首最高分：" + bestOf() : "";
 }
@@ -196,22 +197,21 @@ let sparks = [], floats = [], fireworks = [], nextFw = 0;
 const WIN = { PERFECT: .15, GOOD: .28, OK: .45 };
 function toast(t, ms = 2000) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
 function buildSong() {
-  // at 120 BPM: short ≈ 2 min 20 s (the middle twice and a bit), long ≈ 4 min (the middle five times)
-  const B_ = track.body, mid = lenSel === "long" ? [...B_, ...B_, ...B_, ...B_, ...B_] : [...B_, ...B_, ...B_.slice(0, 4)];
+  const B_ = track.body, mid = lenSel === "long" ? [...B_, ...B_, ...B_] : B_;
   sections = [...track.intro, ...mid, ...track.outro].map((x) => ({ ...x }));
   let b = 0; sections.forEach((x) => { x.start = b; b += x.e * 8; x.end = b; }); return b;
 }
 // notes are placed in beats; their time is worked out from the live beat length, so tempo changes apply cleanly
-function notesFor(s) {
+function notesFor(s, idx) {
   if (MOVES[s.m.split(",")[0]].free) return [];
-  const ms = s.m.split(","), ev = Array.isArray(s.every) ? s.every : ms.map(() => s.every || 1), out = [];
-  let b = s.start, i = 0;
-  while (b < s.end) { const m = ms[i % ms.length]; out.push({ m, beat: b, egg: Math.random() < .06 ? "gold" : null }); b += ev[i % ev.length]; i++; }
-  return out;
+  // first eight of a move she hasn't just done = watch Keli, no notes
+  const prev = sections[idx - 1], watch = !prev || prev.m !== s.m ? 8 : 0, every = s.every || 2, ms = s.m.split(","), out = [];
+  for (let b = s.start + watch, i = 0; b < s.end; b += every, i++) out.push({ m: ms[i % ms.length], beat: b, egg: Math.random() < .06 ? "gold" : null });
+  s.watchEnd = s.start + watch; return out;
 }
 let totalBeats = 0;
 function startSong() {
-  initAudio(); totalBeats = buildSong(); notes = sections.flatMap(notesFor); total = notes.length;
+  initAudio(); totalBeats = buildSong(); notes = sections.flatMap((x, i) => notesFor(x, i)); total = notes.length;
   score = combo = maxCombo = hits = perfects = playSec = 0; fever = 0; logged = false; startedAt = Date.now(); events = []; sparks = []; floats = []; secIdx = -1; beat = -1;
   ["startScreen", "endScreen"].forEach((id) => ($(id).hidden = true)); $("hud").hidden = false; $("chip").hidden = false; $("cue").hidden = false; $("score").textContent = 0;
   phase = useCam ? "wait" : "count"; countT = 0;
@@ -219,16 +219,18 @@ function startSong() {
 // time of a beat from where we are now (songT counts in beats)
 function beatTime(b) { return b; }
 function onBeat(n) {
-  const sec = sections.findIndex((s) => n >= s.start && n < s.end);
+  const sec = sections.findIndex((x) => n >= x.start && n < x.end);
   if (sec !== secIdx && sec >= 0) {
-    secIdx = sec; curSec = sections[sec]; const ms = curSec.m.split(",").map((k) => MOVES[k].name);
-    $("cueName").textContent = ms.join(" · "); $("cueSub").textContent = curSec.m.split(",").length === 1 ? MOVES[curSec.m].how : "脚下继续踏步";
-    $("sect").textContent = sec < track.intro.length ? "热身" : sec >= sections.length - track.outro.length ? "放松" : `第 ${sec - track.intro.length + 1} 段`;
+    secIdx = sec; curSec = sections[sec];
+    $("cueName").textContent = curSec.m.split(",").map((k) => MOVES[k].name).join(" · ");
+    $("sect").textContent = sec < track.intro.length ? "热身" : sec >= sections.length - track.outro.length ? "放松" : "跳操中";
     if (curSec.say) S.say(curSec.say);
   }
-  // aerobics count-in for the next move: "5, 6, 7, 8" over the last half-eight
-  const next = sections[sec + 1]; if (curSec && next && n >= curSec.end - 4 && next.m !== curSec.m) { const c = ["五", "六", "七", "八"][n - (curSec.end - 4)]; S.say(c, true); }
-  const energy = !curSec ? 0 : sec < track.intro.length || sec >= sections.length - track.outro.length ? 0 : combo >= 15 || fever > 0 ? 2 : 1;
+  const watching = curSec && curSec.watchEnd && n < curSec.watchEnd;
+  const next = sections[sec + 1], last4 = curSec && next && n >= curSec.end - 4 && next.m !== curSec.m;
+  $("cueSub").textContent = last4 ? "下一个：" + next.m.split(",").map((k) => MOVES[k].name).join(" · ") : watching ? "先看克里做一遍，跟着动" : "";
+  if (last4) S.say(["五", "六", "七", "八"][n - (curSec.end - 4)], true);
+  const energy = !curSec ? 0 : sec < track.intro.length || sec >= sections.length - track.outro.length ? 0 : combo >= 12 || fever > 0 ? 2 : 1;
   beatSound(n, beatSec, energy);
 }
 function judge(ev, nowT) {
@@ -240,11 +242,11 @@ function judge(ev, nowT) {
   const grade = bd <= WIN.PERFECT ? 3 : bd <= WIN.GOOD ? 2 : 1; if (grade === 3) perfects++;
   score += (grade + (combo >= 16 ? 2 : combo >= 8 ? 1 : 0) + (best.egg ? 5 : 0)) * (fever > 0 ? 2 : 1); $("score").textContent = score;
   grade === 3 ? sfx.perfect() : sfx.hit(); if (best.egg) { sfx.gold(); toast(pick(["金音符！", "叮——值五分", "这一下闪闪发光"]), 1400); }
-  const x = laneX(MOVES[best.m].lane), y = hitY();
+  const x = W * .24, y = H * .8;
   for (let i = 0; i < (grade === 3 ? 12 : 6); i++) { const a = rand(0, 6.28), v = rand(120, 300); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0, c: best.egg ? "#ffd86b" : MOVES[best.m].col }); }
-  floats.push({ x, y: y - 56, t: 0, text: grade === 3 ? pick(["完美！", "对拍！", "漂亮！"]) : grade === 2 ? "不错" : "跟上了" });
-  if (combo === 10 || combo === 30) { fever = 8; toast(combo === 10 ? "进入状态！分数翻倍" : "停不下来！再翻倍", 1800); }
-  if (combo === 5) toast("灯光亮起来了", 1200); if (combo === 15) toast("音乐加料了！", 1200); if (combo === 25) toast("放烟花！", 1200);
+  floats.push({ x: x + 60, y: y - 40, t: 0, text: grade === 3 ? pick(["完美！", "对拍！", "漂亮！"]) : grade === 2 ? "不错" : "跟上了" });
+  if (combo === 10 || combo === 30) { fever = 8; toast(combo === 10 ? "进入状态！分数翻倍" : "停不下来！再翻倍", 1600); }
+  
 }
 function endSong(quit) {
   phase = "end"; ["chip", "cue"].forEach((id) => ($(id).hidden = true)); sfx.end(); S.stopVoice();
@@ -277,54 +279,98 @@ function update(dt, nowMs) {
   if (testMode && window.__ev) { window.__ev.forEach((e) => evs.push({ type: e, t: nowT })); window.__ev = null; }
   evs.forEach((e) => judge(e, nowT));
   for (const n of notes) if (!n.judged && (songT - n.beat) * beatSec > WIN.OK) { n.judged = true; n.res = "miss"; if (combo > 0) sfx.miss(); combo = 0; }
-  if (useCam && nowT > shoutAt && combo >= 4) { shoutAt = nowT + rand(9, 14); toast(pick(SHOUTS), 1500); }
+  if (nowT > shoutAt && combo >= 6) { shoutAt = nowT + rand(22, 30); toast(pick(SHOUTS), 1400); }
   if (songT >= totalBeats + 1) endSong(false);
 }
 
 // ---------- drawing ----------
-const laneX = (l) => W / 2 + (l - 1) * Math.max(W * .26, 90), hitY = () => clamp(H * .62, 230, H - 140), noteR = () => clamp(Math.min(W, H) * .1, 32, 58);
 const stars = Array.from({ length: 50 }, () => ({ x: Math.random(), y: Math.random() * .7, s: Math.random() * 1.4 + .4, p: Math.random() * 6 }));
+const ease = (u) => .5 - .5 * Math.cos(Math.PI * clamp(u, 0, 1));
+// Keli's pose for a move at song time tb (in beats), mirrored like a mirror: her left = screen left.
+// Returns hand positions [left, right] and knee lift [left, right], relative to the shoulders (units = shoulder half-width).
+function pose(m, tb) {
+  const ph = tb % 2, u = ease(ph < 1 ? ph : 2 - ph), step = Math.floor(tb) % 2; // u: 0 → 1 → 0 over two beats
+  const knees = [step === 0 ? .6 : 0, step === 1 ? .6 : 0];
+  const guard = [[-.5, -.9], [.5, -.9]], down = [[-1.1, 1.6], [1.1, 1.6]];
+  if (m === "clap") return { h: [[lerp(-1.6, -.12, u), lerp(1.2, -2.6, u)], [lerp(1.6, .12, u), lerp(1.2, -2.6, u)]], knees };
+  if (m === "open") return { h: [[lerp(-.4, -2.6, u), lerp(.2, -.1, u)], [lerp(.4, 2.6, u), lerp(.2, -.1, u)]], knees };
+  if (m === "pl" || m === "pr" || m === "pl,pr") {
+    const which = Math.floor(tb / 2) % 2, h = guard.map((g) => g.slice());
+    const k = m === "pl" ? 0 : m === "pr" ? 1 : which; h[k] = [lerp(guard[k][0], k ? .25 : -.25, u), lerp(-.9, -.55, u)]; // the punch comes toward you: shown as forward + bigger
+    return { h, knees, punch: { k, u } };
+  }
+  // march: arms swing with the steps
+  const sw = Math.sin(tb * Math.PI);
+  return { h: [[-1.2, .9 + sw * .5], [1.2, .9 - sw * .5]], knees };
+}
+function drawKeli(cx, cy, U, m, tb, c = ctx) {
+  const P = pose(m, tb), bob = Math.abs(Math.sin(tb * Math.PI)) * U * .12;
+  c.save(); c.translate(cx, cy - bob); c.lineCap = "round"; c.lineJoin = "round";
+  // body
+  c.strokeStyle = "#fff0f6"; c.lineWidth = U * .32;
+  c.beginPath(); c.moveTo(-U, 0); c.lineTo(U, 0); c.moveTo(0, 0); c.lineTo(0, U * 2.4); c.stroke();
+  // legs, knees lifting in turn
+  [-1, 1].forEach((sd, k) => { const lift = P.knees[k]; c.beginPath(); c.moveTo(sd * U * .45, U * 2.4); c.lineTo(sd * U * .55, U * (3.6 - lift)); c.lineTo(sd * U * .5, U * (4.8 - lift * 1.3)); c.stroke(); });
+  // arms: shoulder → elbow (bent a little) → hand
+  [-1, 1].forEach((sd, k) => { const h = P.h[k], hx = h[0] * U, hy = h[1] * U, ex = (sd * U + hx) / 2 + sd * U * .25, ey = (0 + hy) / 2 + U * .25;
+    c.beginPath(); c.moveTo(sd * U, 0); c.lineTo(ex, ey); c.lineTo(hx, hy); c.stroke();
+    const big = P.punch && P.punch.k === k ? 1 + P.punch.u * .7 : 1;
+    c.fillStyle = MOVES[m === "pl,pr" ? (k ? "pr" : "pl") : m] ? MOVES[m === "pl,pr" ? (k ? "pr" : "pl") : m].col : "#8ff0c4";
+    c.beginPath(); c.arc(hx, hy, U * .34 * big, 0, 7); c.fill(); });
+  // head with a smile
+  c.fillStyle = "#fff0f6"; c.beginPath(); c.arc(0, -U * 1.15, U * .8, 0, 7); c.fill();
+  c.fillStyle = "#3b2a3f"; c.beginPath(); c.arc(-U * .28, -U * 1.25, U * .09, 0, 7); c.arc(U * .28, -U * 1.25, U * .09, 0, 7); c.fill();
+  c.strokeStyle = "#3b2a3f"; c.lineWidth = U * .08; c.beginPath(); c.arc(0, -U * 1.05, U * .3, .25, Math.PI - .25); c.stroke();
+  c.restore();
+}
+// a tiny icon of each move for the strip
+function icon(m, x, y, R, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+  ctx.fillStyle = MOVES[m].col; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = "#1d1a2e"; ctx.fillStyle = "#1d1a2e"; ctx.lineWidth = R * .14; ctx.lineCap = "round";
+  if (m === "clap") { ctx.beginPath(); ctx.moveTo(-R * .4, R * .45); ctx.lineTo(-R * .08, -R * .5); ctx.moveTo(R * .4, R * .45); ctx.lineTo(R * .08, -R * .5); ctx.stroke(); }
+  else if (m === "open") { ctx.beginPath(); ctx.moveTo(-R * .6, 0); ctx.lineTo(R * .6, 0); ctx.stroke(); }
+  else { ctx.font = `900 ${Math.round(R * .8)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(m === "pl" ? "左" : "右", 0, 1); }
+  ctx.restore();
+}
 function draw(nowMs, dt) {
   const t = nowMs;
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1d1438"); g.addColorStop(1, fever > 0 ? "#7a3a6a" : "#4a3a7a"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (useCam && video.readyState >= 2 && video.srcObject) { const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; ctx.save(); ctx.globalAlpha = .3; ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore(); ctx.fillStyle = "rgba(30,20,56,.35)"; ctx.fillRect(0, 0, W, H); }
-  stars.forEach((s) => { ctx.globalAlpha = .3 + .35 * Math.sin(t * .0015 + s.p); ctx.fillStyle = "#fff4c9"; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
-  // the room warms up as the combo grows: spotlights → a pulsing floor → fireworks
-  const want = [combo >= 5 || fever > 0, combo >= 15 || fever > 0, combo >= 25 || fever > 0]; stageA = stageA.map((a, i) => clamp(a + (want[i] ? dt * 1.5 : -dt * .8), 0, 1));
+  stars.forEach((x) => { ctx.globalAlpha = .3 + .35 * Math.sin(t * .0015 + x.p); ctx.fillStyle = "#fff4c9"; ctx.beginPath(); ctx.arc(x.x * W, x.y * H, x.s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+  const want = [combo >= 5 || fever > 0, combo >= 12 || fever > 0, combo >= 20 || fever > 0]; stageA = stageA.map((a, i) => clamp(a + (want[i] ? dt * 1.5 : -dt * .8), 0, 1));
   const pulse = phase === "play" ? Math.max(0, 1 - (songT % 1)) : 0;
-  if (stageA[0] > 0) for (const sx of [.15, .85]) { const x = W * sx + Math.sin(t / 900 + sx * 9) * W * .06, gg = ctx.createLinearGradient(x, 0, W / 2, H * .75); gg.addColorStop(0, `rgba(255,236,190,${.2 * stageA[0]})`); gg.addColorStop(1, "rgba(255,236,190,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(W / 2 + W * .25, H * .8); ctx.lineTo(W / 2 - W * .25, H * .8); ctx.closePath(); ctx.fill(); }
-  for (let i = 0; i < 8; i++) { ctx.fillStyle = `rgba(255,220,160,${.03 + (i % 2 ? pulse * .1 * (.4 + stageA[1]) : 0)})`; ctx.fillRect(i * W / 8, hitY() + 60, W / 8, H); }
-  if (stageA[2] > 0) { if (t > nextFw) { nextFw = t + rand(700, 1300); const x = rand(W * .15, W * .85), y = rand(H * .12, H * .32), col = pick(["255,216,107", "255,170,110", "255,240,200"]); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28, v = rand(80, 150); fireworks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, col }); } }
+  if (stageA[0] > 0) for (const sx of [.15, .85]) { const x = W * sx + Math.sin(t / 900 + sx * 9) * W * .06, gg = ctx.createLinearGradient(x, 0, W / 2, H * .7); gg.addColorStop(0, `rgba(255,236,190,${.2 * stageA[0]})`); gg.addColorStop(1, "rgba(255,236,190,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(W / 2 + W * .25, H * .7); ctx.lineTo(W / 2 - W * .25, H * .7); ctx.closePath(); ctx.fill(); }
+  if (stageA[2] > 0) { if (t > nextFw) { nextFw = t + rand(800, 1400); const x = rand(W * .15, W * .85), y = rand(H * .1, H * .28), col = pick(["255,216,107", "255,170,110", "255,240,200"]); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28, v = rand(80, 150); fireworks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, col }); } }
     for (let i = fireworks.length - 1; i >= 0; i--) { const f = fireworks[i]; f.t += dt; if (f.t > 1.1) { fireworks.splice(i, 1); continue; } f.vy += 60 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.fillStyle = `rgba(${f.col},${(1 - f.t / 1.1) * stageA[2]})`; ctx.beginPath(); ctx.arc(f.x, f.y, 2.2, 0, 7); ctx.fill(); } }
+  // her own camera picture, small in a corner, so she can see herself
+  if (useCam && video.readyState >= 2 && video.srcObject) { const w = Math.min(120, W * .3), h = w * 4 / 3, x = W - w - 10, y = 60; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.translate(x + w, y); ctx.scale(-1, 1); const vw = video.videoWidth, vh = video.videoHeight, sc = Math.max(w / vw, h / vh); ctx.drawImage(video, (w - vw * sc) / 2, (h - vh * sc) / 2, vw * sc, vh * sc); ctx.restore(); ctx.strokeStyle = "rgba(255,224,138,.5)"; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); }
   if (phase === "play" || phase === "count") {
-    const R = noteR(), y = hitY(), leadBeats = 4;
-    const lanes = new Set(notes.filter((n) => !n.judged && n.beat - songT < 8).map((n) => MOVES[n.m].lane));
-    [0, 1, 2].forEach((l) => { if (!lanes.has(l) && !(l === 1 && !lanes.size)) return; ctx.strokeStyle = `rgba(255,240,250,${.35 + pulse * .3})`; ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(laneX(l), y, R * (1.15 + pulse * .06), 0, 7); ctx.stroke(); ctx.setLineDash([]); });
-    if (curSec && MOVES[curSec.m.split(",")[0]].free) { ctx.fillStyle = "rgba(143,240,196,.85)"; ctx.font = `900 ${Math.round(R * .55)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(Math.floor(songT) % 2 ? "右" : "左", laneX(1), y); }
+    // stage floor that flashes on the beat
+    const floorY = H * .66; ctx.fillStyle = `rgba(255,220,160,${.06 + pulse * .1 * (.3 + stageA[1])})`; ctx.beginPath(); ctx.ellipse(W / 2, floorY, W * .38, 18, 0, 0, 7); ctx.fill();
+    // Keli shows the move, big, in the middle
+    const m = curSec ? curSec.m : "march", U = clamp(Math.min(W, H) * .055, 16, 34), mm = m.includes(",") ? (m === "pl,pr" ? m : (notes.find((n) => !n.judged && n.beat >= songT - .5) || { m: m.split(",")[0] }).m) : m;
+    drawKeli(W / 2, floorY - U * 4.9, U, phase === "count" ? "march" : mm, songT);
+    // the strip: upcoming moves slide left to the ring; the ring pulses on the beat
+    const sy = H * .8, hx = W * .24, R = clamp(W * .065, 20, 30), pxPerBeat = clamp(W * .12, 40, 70);
+    ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(0, sy - R - 10, W, R * 2 + 20);
+    ctx.strokeStyle = `rgba(255,240,250,${.5 + pulse * .4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, sy, R * (1.2 + pulse * .08), 0, 7); ctx.stroke();
+    if (curSec && MOVES[curSec.m.split(",")[0]].free) { ctx.fillStyle = "rgba(143,240,196,.9)"; ctx.font = `900 ${Math.round(R * .8)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(Math.floor(songT) % 2 ? "右" : "左", hx, sy); }
     for (const n of notes) {
-      const x = laneX(MOVES[n.m].lane), ahead = n.beat - songT;
-      if (n.judged) { if (n.res !== "hit") continue; const a = (songT - n.hitAt) * beatSec; if (a > .3) continue; ctx.globalAlpha = 1 - a / .3; noteDraw(n, x, y, R * (1 + a)); ctx.globalAlpha = 1; continue; }
-      if (ahead > leadBeats) continue;
-      const yy = ahead >= 0 ? lerp(y, -R, ahead / leadBeats) : y + -ahead * 40; ctx.globalAlpha = ahead < 0 ? Math.max(.25, 1 + ahead) : 1; noteDraw(n, x, yy, R); ctx.globalAlpha = 1;
+      const ahead = n.beat - songT; if (ahead > 7 || ahead < -1) continue;
+      const x = hx + ahead * pxPerBeat;
+      if (n.judged) { if (n.res !== "hit") continue; const a = (songT - n.hitAt) * beatSec; if (a > .3) continue; icon(n.m, hx, sy, R * (1 + a * 1.5), 1 - a / .3); continue; }
+      if (n.egg) { ctx.fillStyle = "rgba(255,216,107,.35)"; ctx.beginPath(); ctx.arc(x, sy, R * 1.6, 0, 7); ctx.fill(); }
+      icon(n.m, x, sy, R, ahead < 0 ? Math.max(.2, 1 + ahead) : 1);
     }
   }
-  if (useCam) B.wr.forEach((w) => { if (!w) return; const gg = ctx.createRadialGradient(w.x, w.y, 1, w.x, w.y, 30); gg.addColorStop(0, "rgba(255,248,225,.9)"); gg.addColorStop(1, "rgba(255,216,140,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(w.x, w.y, 30, 0, 7); ctx.fill(); });
+  if (useCam) B.wr.forEach((w) => { if (!w) return; const gg = ctx.createRadialGradient(w.x, w.y, 1, w.x, w.y, 26); gg.addColorStop(0, "rgba(255,248,225,.7)"); gg.addColorStop(1, "rgba(255,216,140,0)"); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(w.x, w.y, 26, 0, 7); ctx.fill(); });
   sparks = sparks.filter((p) => (p.t += dt) < .6); sparks.forEach((p) => { p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = 1 - p.t / .6; ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); });
   floats = floats.filter((f) => (f.t += dt) < .8); floats.forEach((f) => { ctx.globalAlpha = 1 - f.t / .8; ctx.fillStyle = "#fff4c9"; ctx.font = `900 22px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(f.text, f.x, f.y - f.t * 40); }); ctx.globalAlpha = 1;
 }
-function noteDraw(n, x, y, R) {
-  const m = MOVES[n.m];
-  if (n.egg) { const g = ctx.createRadialGradient(x, y, 2, x, y, R * 1.8); g.addColorStop(0, "rgba(255,216,107,.8)"); g.addColorStop(1, "rgba(255,216,107,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.8, 0, 7); ctx.fill(); }
-  ctx.fillStyle = n.egg ? "#ffd86b" : m.col; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3; ctx.stroke();
-  // a tiny picture of the move
-  ctx.strokeStyle = "#1d1a2e"; ctx.fillStyle = "#1d1a2e"; ctx.lineWidth = R * .1; ctx.lineCap = "round";
-  if (n.m === "clap") { ctx.beginPath(); ctx.moveTo(x - R * .35, y + R * .35); ctx.lineTo(x - R * .08, y - R * .4); ctx.moveTo(x + R * .35, y + R * .35); ctx.lineTo(x + R * .08, y - R * .4); ctx.stroke(); }
-  else if (n.m === "open") { ctx.beginPath(); ctx.moveTo(x - R * .55, y); ctx.lineTo(x + R * .55, y); ctx.stroke(); ctx.beginPath(); ctx.arc(x, y - R * .3, R * .14, 0, 7); ctx.fill(); }
-  else { ctx.beginPath(); ctx.arc(x, y - R * .05, R * .3, 0, 7); ctx.fill(); }
-  ctx.fillStyle = "#1d1a2e"; ctx.font = `900 ${Math.round(R * .34)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(m.name.slice(0, 2), x, y + R * .55);
-}
 let last = performance.now();
-function loop(now) { const dt = Math.min(.05, (now - last) / 1000) * (window.__speed || 1); last = now; track_(now); update(dt, now); draw(now, dt); requestAnimationFrame(loop); }
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000) * (window.__speed || 1); last = now; track_(now); update(dt, now); draw(now, dt); demos(now); requestAnimationFrame(loop); }
+// little looping demos on the start screen
+function demos(now) { if ($("startScreen").hidden) return; document.querySelectorAll("canvas[data-demo]").forEach((cv2) => { const c = cv2.getContext("2d"); c.clearRect(0, 0, 120, 130); drawKeli(60, 42, 12, cv2.dataset.demo, now / 500, c); }); }
 requestAnimationFrame(loop);
 
 // ---------- controls ----------
