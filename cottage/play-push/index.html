@@ -208,7 +208,8 @@ function finish() {
   $("end").innerHTML = `<h2>${results.length ? "木板钉牢了" : "今天先到这里"}</h2><canvas id="endc" width="300" height="200" style="width:300px;height:200px"></canvas>
     <div class="story"><b>莫斯</b>${gold ? `${gold} 颗金钉子，闪闪的。` : "下次听到「慢动作」，就能敲出金钉子。"}${bent ? ` ${bent} 颗弯的，我留着当纪念。` : ""}${charm ? ` 门边挂上了${C[charm]}。` : ""}</div>
     <div class="box"><b>今日身体收获</b><br>扶墙推：${results.map((r) => (r.status === "counted" ? r.value + " 个" : "做了没数")).join(" + ") || "没有记下"} · 练到胸、肩膀前侧、手臂后侧<br><span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
-    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p><a class="btn" href="../">回训练小屋</a>`;
+    <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p><div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a>`;
+  S.chain.renderNext($("chainBox"), "push");
   const c = $("endc").getContext("2d"); drawWall(c, 300, 200, true);
 }
 

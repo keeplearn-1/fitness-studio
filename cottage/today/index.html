@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>今日组合</title>
+<style>
+  :root { --cream:#fff8ec; --gold:#ffd97a; --mint:#9ff0cf; --line:rgba(255,230,170,.35); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; min-height:100%; }
+  body { background:radial-gradient(circle at 50% 0%, #4a6a52, #1a2c26 70%); color:var(--cream); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  .wrap { max-width:460px; margin:0 auto; padding:calc(env(safe-area-inset-top,0px) + 14px) 18px calc(env(safe-area-inset-bottom,0px) + 28px); }
+  h1 { font-size:26px; color:var(--gold); margin:4px 0; text-align:center; }
+  .note { font-size:13px; opacity:.78; line-height:1.55; }
+  .box { background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; font-size:15px; line-height:1.6; }
+  .box h3 { margin:0 0 4px; font-size:16px; color:var(--gold); }
+  .row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); }
+  .row:last-child { border-bottom:none; }
+  .row .n { flex:1; } .row .n b { display:block; } .row .n span { font-size:12px; opacity:.7; }
+  .row button { background:rgba(255,255,255,.08); border:1px solid var(--line); color:var(--cream); border-radius:10px; width:34px; height:34px; font-size:15px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chips button { background:rgba(255,255,255,.07); border:1px solid var(--line); color:var(--cream); border-radius:14px; padding:8px 12px; font-size:14px; font-family:inherit; }
+  .btn { display:block; width:100%; background:linear-gradient(#ffe39a,#f2b64e); color:#4a2c00; border:none; border-radius:999px; font-size:18px; font-weight:700; padding:13px 20px; font-family:inherit; margin-top:10px; text-decoration:none; text-align:center; }
+  .btn.ghost { background:transparent; color:var(--cream); border:1px solid var(--line); font-size:15px; font-weight:400; padding:10px 18px; }
+  .tot { text-align:center; font-size:15px; margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="plan">
+    <h1>今日组合</h1>
+    <p class="note" style="text-align:center">几块短游戏串起来，一块做完自动接下一块。想加、想删、想换顺序都行。</p>
+    <div class="box"><h3>今天的情况</h3><div id="ctxLine"></div><a href="../" class="note" style="color:var(--mint)">改一下</a></div>
+    <div class="box"><h3>推荐</h3><div id="why" class="note" style="font-size:14px"></div></div>
+    <div class="box"><h3>顺序</h3><div id="list"></div><div class="tot" id="tot"></div></div>
+    <div class="box"><h3>加一块</h3><div class="chips" id="add"></div></div>
+    <button class="btn" id="go">开始今日组合</button>
+    <button class="btn ghost" id="reset">恢复推荐</button>
+    <a class="btn ghost" href="../">回训练小屋</a>
+  </div>
+  <div id="done" hidden>
+    <h1>今日组合完成</h1>
+    <div class="box" id="sum"></div>
+    <a class="btn" href="../">回训练小屋</a>
+  </div>
+</div>
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id);
+const ctx = S.getContext();
+const NAME = { "cottage-boxing": "克里拳馆", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
+
+if (new URLSearchParams(location.search).has("done")) {
+  // summary of everything logged since the chain started
+  const c = S.chain.get(), since = c ? c.startedAt : Date.now() - 3 * 3600e3;
+  const es = S.log().filter((e) => new Date(e.at).getTime() >= since - 1000);
+  const cardio = es.reduce((a, e) => a + ((e.cardio && e.cardio.activeMinutes) || 0), 0), total = es.reduce((a, e) => a + (e.minutes || 0), 0);
+  $("plan").hidden = true; $("done").hidden = false;
+  $("sum").innerHTML = es.length ? `<h3>做了这些</h3>${es.map((e) => `· ${NAME[e.activity] || e.activity}${e.moves && e.moves.length ? `：${e.moves.map((m) => `${m.sets} 组${m.reps ? `共 ${m.reps} 个` : ""}`).join("、")}` : ""}${e.cardio && e.cardio.score != null ? `：${e.cardio.score} 分` : ""}`).join("<br>")}
+    <br><br>总共约 ${total} 分钟${cardio ? `，其中有氧约 ${Math.round(cardio * 10) / 10} 分钟` : ""}。<br><span class="note">只记你做了、确认过的。每周有氧目标累计 150 分钟，力量每周至少两次。</span>` : "这次没有记下完成的块，没关系，改天再来。";
+} else {
+  if (!S.contextIsToday(ctx)) location.replace("../");
+  $("ctxLine").textContent = S.contextLine(ctx);
+  const has = (g) => (ctx.gear || []).includes(g);
+  const STRENGTH = ["cottage-full", "morning-delivery", "cottage-play-squat", "cottage-play-push"];
+  const strongOn = (d) => S.log().some((e) => e.at && new Date(e.at).toDateString() === d.toDateString() && STRENGTH.includes(e.activity));
+  const restDay = strongOn(new Date()) || strongOn(new Date(Date.now() - 864e5));
+  function suggest() {
+    const m = ctx.minutes || 10, gentle = ctx.body === "gentle" || ctx.energy === "low";
+    let list, why;
+    if (gentle) { list = ["warm", "step", "cool"]; why = "今天想轻一点：热身、轻轻踩几分钟步、放松就很好。不想动也完全可以。"; }
+    else if (m <= 5) { list = restDay ? ["boxing", "step"] : ["boxing", "squat"]; why = "时间不多，两块短的。"; }
+    else if (m < 20) { list = restDay ? ["warm", "boxing", "step", "cool"] : ["warm", "boxing", "squat", "cool"]; why = "热身 → 打拳 → 一块力量 → 放松。"; }
+    else { list = restDay ? ["warm", "boxing", "step", "boxing", "step", "cool"] : ["warm", "boxing", "squat", "step", ...(has("wall") ? ["push"] : ["squat"]), "boxing", "cool"]; why = "有氧和力量交替着来，一块练心肺、一块练肌肉。"; }
+    if (restDay && !gentle) why += "（最近练过力量，今天让肌肉歇一歇，换成有氧。）";
+    return { list, why };
+  }
+  let list, why;
+  function reset() { ({ list, why } = suggest()); $("why").textContent = why; render(); }
+  function render() {
+    $("list").innerHTML = "";
+    list.forEach((id, i) => {
+      const b = S.block(id), r = document.createElement("div"); r.className = "row";
+      const miss = (b.needs || []).filter((g) => !has(g)).map((g) => S.GEAR[g]);
+      r.innerHTML = `<div class="n"><b>${i + 1}. ${b.name}</b><span>约 ${b.min} 分钟 · ${b.what}${miss.length ? ` · 今天身边好像没有${miss.join("、")}` : ""}</span></div>`;
+      const mk = (t, fn) => { const x = document.createElement("button"); x.textContent = t; x.onclick = fn; r.appendChild(x); };
+      mk("↑", () => { if (i) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; render(); } });
+      mk("↓", () => { if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; render(); } });
+      mk("✕", () => { list.splice(i, 1); render(); });
+      $("list").appendChild(r);
+    });
+    $("tot").textContent = list.length ? `共 ${list.length} 块，约 ${list.reduce((a, id) => a + S.block(id).min, 0)} 分钟` : "还没有选，下面加一块";
+    $("go").disabled = !list.length; $("go").style.opacity = list.length ? 1 : .5;
+  }
+  $("add").innerHTML = "";
+  S.BLOCKS.forEach((b) => { const x = document.createElement("button"); x.textContent = `+ ${b.name}`; x.onclick = () => { list.push(b.id); render(); }; $("add").appendChild(x); });
+  $("go").onclick = () => list.length && S.chain.start(list);
+  $("reset").onclick = reset;
+  reset();
+}
+</script>
+</body>
+</html>

@@ -92,14 +92,18 @@ $("editCtx").onclick = (e) => { e.preventDefault(); openForm(); };
 
 // ---------- courses ----------
 const COURSES = [
+  { id: "today", href: "today/", name: "今日组合", time: "按你今天的时间", what: "几块短游戏串起来，做完一块自动接下一块；可以自己加减、换顺序", where: "", min: 2, big: true },
+  { group: "小游戏 · 每局几分钟，随时再来一局" },
+  { id: "boxing", href: "boxing/", name: "克里拳馆", time: "一局约 2 分半", what: "跟着节奏出组合拳，冲高分；有彩蛋", where: "不跳；摄像头可选（正面）", min: 3 },
+  { id: "step", href: "step/", name: "踏步舞", time: "一局约 2 分半", what: "跟着鼓点左右踏、抬膝、举手拍", where: "不跳；摄像头可选（退后到能拍到膝盖）", min: 3 },
+  { id: "play", href: "play/", name: "吊木板（深蹲）", time: "约 3 分钟", what: "你蹲，吊车钩子就下去；慢蹲出金木板", where: "最好开摄像头", min: 3 },
+  { id: "play-push", href: "play-push/", name: "敲钉子（扶墙推）", time: "约 3 分钟", what: "每推一下敲一颗钉子；听到慢动作出金钉子", where: "需要一面墙；跟着声音做", min: 3, need: ["wall"] },
+  { id: "warm", href: "gentle/?m=warm", name: "热身", time: "约 2 分钟", what: "踏步、绕肩、轻蹲", where: "", min: 2 },
+  { id: "cool", href: "gentle/?m=cool", name: "放松", time: "约 2 分钟", what: "转体、拉伸、慢呼吸", where: "", min: 2 },
+  { group: "整节课" },
   { id: "full", href: "full-body/", name: "全身 · 基础课", time: "5 / 10 / 20 分钟可选", what: "蹲、髋铰链、单腿、推、拉、核心，六类都练到", where: "按今天的情况自动换动作", min: 5 },
-  { id: "boxing", href: "boxing/", name: "有氧拳击 · 克里拳馆", time: "8 / 12 分钟", what: "跟着节奏打直拳、勾拳、上勾拳，按回合，逐步解锁", where: "不跳，原地小步踏；摄像头可选（正面）", min: 8 },
-  { id: "play", href: "play/", name: "试玩 · 吊木板（新玩法小样）", time: "3–4 分钟", what: "深蹲 2 组：你蹲，吊车钩子就下去", where: "最好开摄像头，退后两三步", min: 3 },
-  { id: "play-push", href: "play-push/", name: "试玩 · 敲钉子（扶墙推）", time: "约 3 分钟", what: "扶墙推 2 组：每推一下敲一颗钉子", where: "需要一面墙；跟着声音做", min: 3, need: ["wall"] },
   { id: "a", href: "../morning-delivery/", name: "训练 A · 腿和推（晨间配送）", time: "8–12 分钟", what: "深蹲或坐站、扶墙推", where: "需要一面墙；可开摄像头", min: 8, need: ["wall"] },
   { id: "office", href: "../office-quick/", name: "微型 · 办公室急件", time: "2–3 分钟", what: "坐站、扶桌推、提踵、夹背", where: "需要椅子和桌子；不用摄像头", min: 2, need: ["chair", "desk"] },
-  { id: "lower", name: "下半身 + 核心", time: "12–15 分钟", what: "建设中", soon: true },
-  { id: "upper", name: "上半身 + 核心", time: "10–12 分钟", what: "建设中", soon: true },
 ];
 function recommend() {
   const w = S.weekSets(), total = Object.values(w).reduce((a, b) => a + b, 0);
@@ -107,7 +111,8 @@ function recommend() {
   const STRENGTH = ["cottage-full", "morning-delivery", "cottage-play-squat", "cottage-play-push"];
   const strongOn = (d) => S.log().some((e) => e.at && new Date(e.at).toDateString() === d.toDateString() && STRENGTH.includes(e.activity));
   const todayStrong = strongOn(new Date()), yestStrong = strongOn(new Date(Date.now() - 864e5));
-  if (ctx.body === "gentle") return { id: "office", why: "今天想轻一点：做个两三分钟的就很好，或者直接休息，也完全可以。", soft: true };
+  if (ctx.body === "gentle") return { id: "today", why: "今天想轻一点：今日组合会排热身、轻轻踩几分钟步、放松。或者直接休息，也完全可以。", soft: true };
+  if (ctx.minutes > 3) return { id: "today", why: yestStrong || todayStrong ? "最近练过力量，今日组合会多排有氧（拳击、踏步），让肌肉歇一歇。" : "今日组合会把打拳、踏步和一块力量串起来，几分钟一块，随时能改。" };
   if (ctx.minutes <= 3) return { id: "office", why: "时间不多，两三分钟的急件刚好。" };
   if (todayStrong) return { id: ctx.minutes >= 8 ? "boxing" : "office", why: "今天已经练过一节力量课了。想再动一动，就打几回合拳练练心肺，或者今天就到这里。" };
   if (yestStrong && ctx.minutes >= 8) return { id: "boxing", why: "昨天练了力量，肌肉今天歇一歇。打几回合拳练练心肺正好。" };
@@ -127,6 +132,7 @@ function render() {
   $("courses").innerHTML = list.map((c) => {
     const missing = (c.need || []).filter((g) => !(ctx.gear || []).includes(g)).map((g) => S.GEAR[g]);
     const inner = `<b>${c.name}</b>${c.rec ? '<span class="pill" style="display:inline">推荐</span>' : ""}<span>${c.time} · ${c.what}</span>${c.where ? `<span>${c.where}${missing.length ? `（今天身边好像没有：${missing.join("、")}）` : ""}</span>` : ""}`;
+    if (c.group) return `<h3 style="margin:14px 0 4px;font-size:15px;color:var(--gold)">${c.group}</h3>`;
     return c.soon ? `<div class="course soon">${inner}</div>` : `<a class="course${c.rec ? " rec" : ""}" href="${c.href}">${inner}</a>`;
   }).join("");
   const w = S.weekSets();

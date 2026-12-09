@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' data: blob:; worker-src 'self' blob:">
-<title>有氧拳击 · 克里拳馆</title>
+<title>克里拳馆</title>
 <style>
   :root {
     --paper: #fff8ec; --ink: #3b2a3f; --gold: #ffd86b; --rose: #ff7aa2; --mint: #8ff0c4; --sky: #9fd8ff;
@@ -69,17 +69,16 @@
 <video id="cam" playsinline muted></video>
 
 <div class="hud" id="hud" hidden>
-  <div class="pill">回合 <b id="round">1</b></div>
+  <div class="pill">回合 <b id="round">1</b>/3</div>
   <div class="pill">得分 <b id="score">0</b></div>
   <div style="display:flex;gap:8px;align-items:center">
+    <div class="pill">最高 <b id="bestHud">0</b></div>
     <button class="iconbtn" id="muteBtn" aria-label="声音">♪</button>
-    <button class="iconbtn" id="pauseBtn" aria-label="暂停">⏸</button>
   </div>
 </div>
 <div class="combo" id="combo" hidden></div>
 <div class="chip" id="chip" hidden>让克里看到你的肩膀</div>
 <div class="count" id="count" hidden></div>
-<button class="btn ghost" id="skipBtn" hidden style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:4">跳过</button>
 <div class="toast" id="toast"><small>克里</small><span id="toastText"></span></div>
 
 <div class="practice" id="practiceBar" hidden>
@@ -92,45 +91,26 @@
 
 <div class="screen" id="startScreen">
   <div class="panel">
-    <h1>有氧拳击 · 克里拳馆</h1>
-    <p>拳法卡片往下掉，落进框里那一下出那一拳。左边的卡用左手，右边的卡用右手。</p>
-    <div class="moves" id="moveCards">
-      <div class="move" data-m="jab"><canvas data-demo="jab"></canvas><b><canvas data-icon="jab"></canvas>直拳</b><span>拳头从下巴前<br>直直往前打出去</span></div>
-      <div class="move" data-m="hook"><canvas data-demo="hook"></canvas><b><canvas data-icon="hook"></canvas>勾拳</b><span>手肘抬平<br>从侧面横着往里扫</span></div>
-      <div class="move" data-m="upper"><canvas data-demo="upper"></canvas><b><canvas data-icon="upper"></canvas>上勾拳</b><span>拳头从胸口下面<br>贴着身体往上掏</span></div>
-      <div class="move" data-m="duck"><canvas data-demo="duck"></canvas><b><canvas data-icon="duck"></canvas>下蹲</b><span>膝盖一弯<br>往下蹲一下</span></div>
+    <h1>克里拳馆</h1>
+    <p>拳法卡片往下掉，掉进圈里那一刻出那一拳。</p>
+    <div class="moves">
+      <div class="move"><canvas data-demo="jab"></canvas><b><canvas data-icon="jab"></canvas>直拳</b><span>拳头从下巴前<br>直直往前打出去</span></div>
+      <div class="move"><canvas data-demo="hook"></canvas><b><canvas data-icon="hook"></canvas>勾拳</b><span>手肘抬平<br>从侧面横着往里扫</span></div>
+      <div class="move"><canvas data-demo="upper"></canvas><b><canvas data-icon="upper"></canvas>上勾拳</b><span>拳头从胸口下面<br>往上掏</span></div>
+      <div class="move"><canvas data-demo="duck"></canvas><b><canvas data-icon="duck"></canvas>下蹲</b><span>膝盖一弯<br>往下蹲一下</span></div>
     </div>
-    <p id="stageNote" class="tiny"></p>
-    <p style="text-align:left;font-size:14px">· 出拳靠<b>脚蹬地、转腰</b>带出去，不是只甩手臂<br>· 手肘<b>留一点弯</b>，不锁死；打完马上收回下巴<br>· 不跳，脚下原地小步踏，对膝盖友好</p>
-    <div style="text-align:left;font-size:14px;margin-top:8px">练多久？</div>
-    <div class="btns" id="lenChips" style="margin-top:6px"><button class="btn ghost" data-v="short">约 8 分钟</button><button class="btn ghost" data-v="std">约 12 分钟</button></div>
-    <div style="text-align:left;font-size:14px;margin-top:8px">强度？</div>
-    <div class="btns" id="intChips" style="margin-top:6px"><button class="btn ghost" data-v="light">轻一点</button><button class="btn ghost" data-v="normal">平常</button><button class="btn ghost" data-v="good">状态好</button></div>
+    <p>左边的卡用左手，右边的卡用右手。三个回合，越来越快，一局大约 2 分半。</p>
+    <p style="font-size:14px">出拳不用太在意认没认对，那一边、那一下出拳就算打中；拳法跟提示做对还有加分。<br>蹬地转腰出拳，手肘留点弯，打完收回下巴。</p>
+    <p>节奏：<b id="tempoName">中</b><br><input id="tempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
     <p id="startMsg" class="record"></p>
     <div class="btns">
-      <button class="btn" id="startBtn">开摄像头开始</button>
-      <button class="btn ghost" id="voiceBtn">不开摄像头，跟着口令打</button>
+      <button class="btn" id="startBtn">开始</button>
       <button class="btn ghost" id="practiceBtn">先练练手</button>
+      <button class="btn ghost" id="voiceBtn">不开摄像头，跟口令打</button>
     </div>
-    <p class="tiny">退后一两步，让镜头看到肩膀和双手。画面只在你的设备上识别。</p>
     <p><a href="../" style="color:#fff4c9">回训练小屋</a></p>
+    <p class="tiny">退后一两步，让镜头看到肩膀和双手。画面只在你的设备上识别。</p>
   </div>
-</div>
-
-<div class="screen" id="talkScreen" hidden>
-  <div class="panel">
-    <h1 id="talkTitle">这回合打完了</h1>
-    <p>试着说一句：「今天的拳打得真带劲」。现在感觉？</p>
-    <div class="btns" style="flex-direction:column">
-      <button class="btn" data-talk="ok">能说话，但唱不了歌</button>
-      <button class="btn ghost" data-talk="easy">说得很轻松，还能唱歌</button>
-      <button class="btn ghost" data-talk="hard">只能说几个字就要喘</button>
-      <button class="btn ghost" id="talkStop">今天就打到这里</button>
-    </div>
-  </div>
-</div>
-<div class="screen" id="pauseScreen" hidden>
-  <div class="panel"><h1>暂停中</h1><p>时间不会走。</p><div class="btns"><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div></div>
 </div>
 
 <div class="screen" id="loadScreen" hidden>
@@ -139,14 +119,16 @@
 
 <div class="screen" id="endScreen" hidden>
   <div class="panel">
-    <h1>今天的拳打完啦</h1>
+    <h1>下课啦</h1>
     <div class="big" id="endScore">0</div>
     <p id="endStats"></p>
     <p id="endBest"></p>
     <p id="endLine"></p>
     <div class="btns">
-      <a class="btn" href="../" style="text-decoration:none">回训练小屋</a>
+      <button class="btn" id="againBtn">再来一局</button>
+      <button class="btn ghost" id="homeBtn">回首页</button>
     </div>
+    <div id="chainBox"></div>
   </div>
 </div>
 
@@ -283,6 +265,14 @@
     }
   }
 
+  // ---------- storage ----------
+  const BEST_KEY = "keli-boxing-best";
+  function loadBest() { try { return parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; } catch { return 0; } }
+  function saveBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch {} }
+  let best = loadBest();
+  $("bestHud").textContent = best;
+  if (best > 0) $("startMsg").textContent = "你的最高分：" + best;
+
   // ---------- audio ----------
   let audio = null, muted = false, noiseBuf = null;
   function initAudio() {
@@ -326,7 +316,6 @@
     beep(f) { tone(f, 0.12, "square", 0.04); },
     bell() { [0, 0.28].forEach((d) => { tone(1568, 0.9, "sine", 0.07, d); tone(2349, 0.6, "sine", 0.03, d); }); },
     end() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.32, "triangle", 0.08, i * 0.13)); },
-    tick() { tone(220, 0.06, "sine", 0.05); },
   };
   $("muteBtn").addEventListener("click", () => { muted = !muted; $("muteBtn").textContent = muted ? "×" : "♪"; });
 
@@ -439,56 +428,53 @@
     });
   }
 
-  // ---------- course: stages, rounds, combos ----------
-  // Beginners build cardio combinations from jabs and crosses first, then add hooks and uppercuts (CUNY fitness-boxing text).
-  // Stage 1: 直拳 only · 2: + 勾拳 · 3: + 上勾拳 · 4: + 下蹲躲 (a small squat, no jumping).
-  const S = window.Studio;
-  const STAGE_TYPES = { 1: ["jab"], 2: ["jab", "hook"], 3: ["jab", "hook", "upper"], 4: ["jab", "hook", "upper", "duck"] };
-  const COMBO_POOL = {
-    1: ["LJ RJ", "LJ LJ RJ", "RJ LJ", "LJ RJ LJ RJ", "LJ LJ"],
-    2: ["LJ RH", "RJ LH", "LJ RJ LH", "LH RH", "LJ LH RJ"],
-    3: ["LJ RU", "RU LH", "LU RU", "LJ RJ LU", "RJ LU RH"],
-    4: ["LJ RJ D", "D LH RH", "LU RH D RJ", "D RJ LJ"],
-  };
-  const TOK = { J: "jab", H: "hook", U: "upper" };
-  const BOX = S.store.get("boxingStage", { stage: 1, good: 0, tempo: 1 });
-  let stage = BOX.stage, tempo = BOX.tempo || 1; // tempo > 1 = slower beat
-  const ctxToday = S.getContext();
-  let lenSel = ctxToday && ctxToday.minutes >= 12 ? "std" : "short";
-  let inten = ctxToday && (ctxToday.body === "gentle" || ctxToday.energy === "low") ? "light" : ctxToday && ctxToday.energy === "good" ? "good" : "normal";
+  // ---------- rounds and combos ----------
+  // L/R = left/right hand, J = 直拳, H = 勾拳, U = 上勾拳, D = 下蹲
+  // every round mixes all the punches from the start; each round a bit faster. TEMPO (her slider) scales everything.
+  const ROUNDS = [
+    { beat: 1.0, lead: 2.2, len: 40, intro: "第 1 回合", sub: "直拳 + 勾拳 + 上勾拳",
+      combos: ["LJ RJ", "LJ RH", "RJ LH", "LJ RJ LH", "LH RH", "LJ RU", "RU LH", "LU RU"] },
+    { beat: 0.9, lead: 2.05, len: 40, intro: "第 2 回合", sub: "组合更长",
+      combos: ["LJ RJ LH", "LH RU LH", "RJ LU RH", "LJ RJ LU", "LJ RU LH RJ", "RJ LH RU"] },
+    { beat: 0.8, lead: 1.9, len: 42, intro: "最后一回合", sub: "还要下蹲躲",
+      combos: ["LJ RJ D", "D LH RH", "LJ RJ LH RU", "LU RH D RJ", "RJ LH D LH", "LJ RU LH RJ", "D RJ LJ"] },
+  ];
+  const TEMPO_STEPS = [1.3, 1.15, 1.0, 0.88, 0.78], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
+  let tempoIdx = Math.max(0, Math.min(4, Number(window.Studio.store.get("boxingTempo", 2)))), TEMPO = TEMPO_STEPS[tempoIdx];
   let useVoice = false;
-  // the session: warm-up → rounds with active recovery and a talk test → cool-down
-  let plan = [], pi = -1, stepT = 0, stepCue = -1, talkLog = [], activeSec = 0, startedAt = 0, ended = false, roundHits = 0, roundCues = 0, punchesTotal = 0;
-  const BEATS = { light: 1.15, normal: 0.95, good: 0.8 };
-  function buildPlan() {
-    const rounds = lenSel === "std" ? 3 : 2, roundLen = inten === "light" ? 60 : inten === "good" ? 105 : 80;
-    plan = [{ k: "warm", dur: lenSel === "std" ? 120 : 90, cues: [[0, "原地小步踏，手臂放松甩一甩"], [25, "肩膀往后绕圈"], [50, "两脚与肩同宽，膝盖微弯，双拳护住下巴"], [75, "慢慢出几拳，手肘留一点弯，打完收回下巴"]] }];
-    for (let r = 0; r < rounds; r++) { plan.push({ k: "round", r, len: roundLen }); if (r < rounds - 1) plan.push({ k: "recover", r, dur: 45, cues: [[0, "原地小步踏，手放下来甩一甩"], [25, "深呼吸，准备下一回合"]] }); }
-    plan.push({ k: "cool", dur: 90, cues: [[0, "慢慢原地走，呼吸放慢"], [30, "手臂交叉抱住肩膀，拉一拉后背"], [60, "一只手搭到对侧肩膀，轻轻拉手臂，再换另一边"]] });
-  }
-  function buildRound(r, t0, len) {
-    const pool = [], beat = BEATS[inten] * tempo;
-    for (let k = 1; k <= stage; k++) pool.push(...COMBO_POOL[k]);
-    const out = []; let t = 1.6, prev = -1, n = 0;
-    while (t < len - 2) {
-      let i; do { i = r === 0 && n < 2 ? n : Math.floor(Math.random() * pool.length); } while (i === prev && pool.length > 1 && !(r === 0 && n < 2));
+  const TOK = { J: "jab", H: "hook", U: "upper" };
+  function buildRound(r, t0) {
+    const R0 = ROUNDS[r], R = { ...R0, beat: R0.beat * TEMPO, lead: R0.lead * Math.max(1, TEMPO) }, out = [];
+    let t = 1.4, prev = -1, n = 0;
+    while (t < R.len - 1.5) {
+      let i;
+      do { i = r === 0 && n < 2 ? n : Math.floor(Math.random() * R.combos.length); } while (i === prev && R.combos.length > 1 && !(r === 0 && n < 2));
       prev = i; n++;
-      for (const tok of pool[i].split(" ")) { out.push(tok === "D" ? { type: "duck", hand: -1, T: t0 + t } : { type: TOK[tok[1]], hand: tok[0] === "L" ? 0 : 1, T: t0 + t }); t += beat; }
-      t += beat * 1.8;
+      for (const tok of R.combos[i].split(" ")) {
+        // surprises: a gold card (any punch, big points) and, once a game, Keli's own face
+        const egg = tok !== "D" && Math.random() < .07 ? "gold" : tok !== "D" && !keliShown && r > 0 && Math.random() < .05 ? (keliShown = true, "keli") : null;
+        out.push(tok === "D" ? { type: "duck", hand: -1, T: t0 + t } : { type: TOK[tok[1]], hand: tok[0] === "L" ? 0 : 1, T: t0 + t, egg });
+        t += R.beat;
+      }
+      t += R.beat * (r === 2 ? 1.4 : 1.8);
     }
-    return { cues: out, end: t0 + len, beat, lead: 2.2 * Math.max(1, beat / 0.95) };
+    return { cues: out, end: t0 + R.len, lead: R.lead };
   }
-  let roundInfo = { beat: 1, lead: 2.2 };
 
   // ---------- game state ----------
   const WIN = { PERFECT: 0.2, GOOD: 0.4, OK: 0.65 };
   const MILESTONES = { 20: "热身完毕，拳头开始有风了", 50: "这组合拳打得我心服口服", 90: "你是不是偷偷去学拳击了？老实交代", 140: "好啦好啦，克里拳馆你当馆长" };
   const PERFECT_LINES = ["漂亮！", "完美！", "就是这样！", "帅！"];
+  const REST_LINES = [
+    "喝口水，甩甩手。下一回合加上勾拳，拳头从下往上掏",
+    "最后一回合会快一点，看到黄色的卡就蹲下去",
+  ];
   const END_LINES = ["出了一身汗吧，过来，给你擦擦", "今天的拳都打在我心上了（笑）", "拳头收一收，换我抱一下", "教练给你打满分，再来一局也行"];
 
-  let phase = "idle", paused = false; // idle | wait | count | play | timed | talk | end | practice
+  let keliShown = false, fever = 0, roundLead = 2.2, playSec = 0, startedAt = 0, logged = false;
+  let phase = "idle", paused = false; // idle | wait | count | play | rest | end | practice
   let score = 0, combo = 0, maxCombo = 0, perfects = 0, hits = 0, wrongs = 0, misses = 0, totalCues = 0;
-  let round = 0, st = 0, roundEnd = 0, cues = [], countT = 0, lastBeep = 0, hintAt = 0, nextBeatAt = 0;
+  let round = 0, st = 0, roundEnd = 0, cues = [], restT = 0, countT = 0, lastBeep = 0, hintAt = 0;
   let sparks = [], floaters = [], rings = [], shake = 0, bigLabel = null;
   const practiceCounts = { jab: 0, hook: 0, upper: 0, duck: 0 };
 
@@ -497,27 +483,18 @@
     $("toastText").textContent = text; $("toast").classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), ms);
   }
-  function showScreen(id) { for (const s of ["startScreen", "loadScreen", "endScreen", "talkScreen"]) $(s).hidden = s !== id; }
+
+  function showScreen(id) { for (const s of ["startScreen", "loadScreen", "endScreen"]) $(s).hidden = s !== id; }
 
   function startGame() {
-    score = 0; combo = 0; maxCombo = 0; perfects = 0; hits = 0; wrongs = 0; misses = 0; totalCues = 0; talkLog = []; activeSec = 0; ended = false; punchesTotal = 0;
-    cues = []; sparks = []; floaters = []; rings = []; events = []; bigLabel = null;
-    $("score").textContent = "0"; $("combo").hidden = true;
+    startedAt = Date.now(); playSec = 0; keliShown = false; fever = 0; logged = false;
+    score = 0; combo = 0; maxCombo = 0; perfects = 0; hits = 0; wrongs = 0; misses = 0; totalCues = 0;
+    round = 0; st = 0; cues = []; sparks = []; floaters = []; rings = []; events = []; bigLabel = null;
+    $("score").textContent = "0"; $("round").textContent = "1"; $("combo").hidden = true;
     showScreen(null); $("practiceBar").hidden = true;
     $("hud").hidden = false; $("chip").hidden = false;
-    buildPlan(); startedAt = Date.now(); startStep(0);
+    phase = "wait"; countT = 0;
   }
-  function startStep(i) {
-    pi = i; const s = plan[i]; stepT = 0; stepCue = -1; cues = [];
-    if (!s) return endGame();
-    const rounds = plan.filter((x) => x.k === "round").length;
-    $("round").textContent = s.k === "round" ? `${s.r + 1}/${rounds}` : { warm: "热身", recover: "缓一缓", cool: "放松" }[s.k];
-    if (s.k === "round") {
-      if (useVoice) { beginRound(s.r); return; }
-      phase = "wait"; countT = 0; $("chip").textContent = "双拳护住下巴，让克里看到你的肩膀";
-    } else { phase = "timed"; $("chip").textContent = s.k === "recover" ? "原地小步踏，别停下来" : s.k === "warm" ? "热身" : "放松"; $("skipBtn").hidden = false; $("skipBtn").textContent = s.k === "recover" ? "好了，下一回合" : "跳过"; }
-  }
-  function nextStep() { $("skipBtn").hidden = true; S.stopVoice(); startStep(pi + 1); }
 
   function startPractice() {
     showScreen(null); $("hud").hidden = true; $("chip").hidden = true; $("combo").hidden = true;
@@ -534,25 +511,11 @@
   }
 
   function beginRound(r) {
-    round = r; const s = plan[pi];
-    const b = buildRound(r, st, s.len); roundInfo = b;
-    cues = b.cues; roundEnd = b.end; totalCues += cues.length; roundHits = 0; roundCues = cues.length;
-    phase = "play"; sfx.bell(); nextBeatAt = st + 1.6;
-    $("chip").textContent = useVoice ? "跟着口令出拳，卡片落进框里那一下打" : ["", "直拳", "直拳 + 勾拳", "直拳、勾拳、上勾拳", "全套 + 下蹲躲"][stage];
-    S.say(`第 ${r + 1} 回合，开始！`);
-  }
-  function endRound() {
-    phase = "talk"; cues = []; sfx.bell(); S.stopVoice();
-    const sc = $("talkScreen"); showScreen("talkScreen");
-    $("talkTitle").textContent = useVoice ? "这回合打完了" : `这回合打中 ${roundHits}/${roundCues}`;
-  }
-  function answerTalk(v) {
-    talkLog.push(v);
-    // talk test (CDC): can talk but not sing = moderate. Easy → a little faster next round, too hard → slower
-    if (v === "easy") tempo = Math.max(.8, tempo - .07); else if (v === "hard") tempo = Math.min(1.35, tempo + .12);
-    showScreen(null);
-    toast(v === "easy" ? "下一回合快一点" : v === "hard" ? "下一回合慢一点，出拳轻一点也算" : "就是这个强度", 2200);
-    nextStep();
+    round = r; $("round").textContent = r + 1;
+    const b = buildRound(r, st);
+    cues = b.cues; roundEnd = b.end; totalCues += cues.length; roundLead = b.lead;
+    phase = "play"; sfx.bell();
+    $("chip").textContent = ROUNDS[r].sub;
   }
 
   // lanes: left hand on the left, right hand on the right, ducks in the middle
@@ -600,13 +563,18 @@
     }
     cue.judged = true; cue.hitAt = st;
     const x = laneX(cue), y = hitY();
-    const right = ev.type === "duck" || accepts(ev, cue.type);
+    const right = ev.type === "duck" ? cue.type === "duck" : cue.type !== "duck";
+    const exact = cue.type === "duck" || accepts(ev, cue.type);
     if (right) {
-      cue.result = "hit"; hits++; roundHits++; punchesTotal++;
+      cue.result = "hit"; hits++;
       const grade = bd <= WIN.PERFECT ? 3 : bd <= WIN.GOOD ? 2 : 1;
       setCombo(combo + 1);
       const bonus = combo >= 16 ? 2 : combo >= 8 ? 1 : 0;
-      addScore(grade + bonus);
+      const eggPts = cue.egg === "gold" ? 5 : cue.egg === "keli" ? 3 : 0;
+      addScore((grade + bonus + (exact && cue.type !== "duck" ? 1 : 0) + eggPts) * (fever > 0 ? 2 : 1));
+      if (cue.egg === "gold") { sfx.perfect(20); toast(pick(["金拳！手气真好", "叮——金的！", "这一拳值五分"]), 1800); }
+      if (cue.egg === "keli") { toast(pick(["哎哟！说好不打脸的（揉脸）", "你下手好重……但我喜欢（笑）", "打我可以，打完要抱一下"]), 2600); shake = 0.25; }
+      if (combo === 10 || combo === 25) { fever = 6; toast(combo === 10 ? "火力全开！6 秒内分数翻倍" : "停不下来了！再翻倍 6 秒", 2000); }
       if (grade === 3) { perfects++; shake = 0.12; }
       if (cue.type === "duck") sfx.duck(); else grade === 3 ? sfx.perfect(combo) : sfx.good();
       burst(x, y, grade === 3 ? 12 : 6, COLORS[cue.type]);
@@ -621,23 +589,19 @@
   }
 
   function endGame() {
-    if (ended) return; ended = true; phase = "end";
-    $("chip").hidden = true; $("combo").hidden = true; $("skipBtn").hidden = true; cues = []; sfx.end(); S.stopVoice();
-    const cam = video.srcObject; if (cam) cam.getTracks().forEach((t) => t.stop());
-    const mins = Math.max(1, Math.round((Date.now() - startedAt) / 60000)), boxMin = Math.round(activeSec / 6) / 10;
-    if (activeSec >= 30) S.appendLog({ id: "cb" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-boxing", source: "confirmed", minutes: mins,
-      cardio: { activeMinutes: boxMin, rounds: talkLog.length, talk: talkLog, stage, hits: useVoice ? null : hits, cues: useVoice ? null : totalCues }, moves: [] });
-    // progression: two sessions in a row that weren't too hard (and, with the camera, at least 60% hit) unlock the next punch
-    const last = talkLog[talkLog.length - 1], okRate = useVoice || (totalCues && hits / totalCues >= .6);
-    let unlocked = null;
-    if (talkLog.length >= 2 && last !== "hard" && okRate) { BOX.good = (BOX.good || 0) + 1; if (BOX.good >= 2 && stage < 4) { stage++; BOX.stage = stage; BOX.good = 0; unlocked = { 2: "勾拳", 3: "上勾拳", 4: "下蹲躲" }[stage]; } }
-    else if (last === "hard") BOX.good = 0;
-    BOX.tempo = tempo; S.store.set("boxingStage", BOX);
-    const feel = last ? { easy: "偏轻松", ok: "中等强度，正好", hard: "偏吃力" }[last] : "";
-    $("endScore").textContent = useVoice ? `${boxMin} 分钟` : `${hits}/${totalCues}`;
-    $("endStats").innerHTML = `${useVoice ? "跟着口令打完了" : `打中 ${hits} 拳，完美 ${perfects} 次，最高连击 ${maxCombo}`}<br>有氧约 ${boxMin} 分钟在动 · 练到心肺、肩膀、手臂、核心${feel ? `<br>最后一回合：${feel}` : ""}`;
-    $("endBest").innerHTML = unlocked ? `<span class="record">解锁新拳法：${unlocked}！下次就会出现</span>` : stage < 4 ? `再打 ${2 - (BOX.good || 0)} 次不太吃力的，就解锁下一种拳` : "";
-    $("endLine").textContent = "克里：" + pick(END_LINES) + "（每周有氧目标累计 150 分钟，这次算进去了）";
+    phase = "end";
+    $("chip").hidden = true; $("combo").hidden = true; cues = [];
+    sfx.end();
+    const isRecord = score > best;
+    if (isRecord) { best = score; saveBest(best); $("bestHud").textContent = best; }
+    $("endScore").textContent = score;
+    $("endStats").textContent = `打中 ${hits}/${totalCues}，完美 ${perfects} 次，最高连击 ${maxCombo}`;
+    $("endBest").innerHTML = isRecord && score > 0 ? '<span class="record">新纪录！</span>' : "最高分：" + best;
+    $("endLine").textContent = "克里：" + pick(END_LINES);
+    // honest log: minutes actually played (cards running), as cardio
+    if (!logged && playSec >= 20) { logged = true; window.Studio.appendLog({ id: "kb" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-boxing", source: "confirmed",
+      minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: Math.round(playSec / 6) / 10, score, hits: useVoice ? null : hits, cues: totalCues }, moves: [] }); }
+    $("chainBox").innerHTML = ""; window.Studio.chain.renderNext($("chainBox"), "boxing");
     $("endScreen").hidden = false;
   }
 
@@ -647,16 +611,8 @@
     for (const f of [0, 1]) flash[f] = Math.max(0, flash[f] - dt);
     if (paused) return;
     if (phase === "practice") { for (const e of evs) judge(e, nowS); return; }
-    if (["idle", "end", "talk"].includes(phase)) return;
+    if (["idle", "end"].includes(phase)) return;
     const seen = useVoice || bodyVisible(now), chip = $("chip"), el = $("count");
-    if (phase === "timed") {
-      const s = plan[pi]; stepT += dt; if (s.k === "recover") activeSec += dt;
-      let ci = -1; s.cues.forEach((c, k) => { if (stepT >= c[0]) ci = k; });
-      if (ci !== stepCue && ci >= 0) { stepCue = ci; chip.textContent = s.cues[ci][1]; S.say(s.cues[ci][1]); }
-      el.hidden = false; el.classList.add("small"); el.textContent = Math.max(0, Math.ceil(s.dur - stepT));
-      if (stepT >= s.dur && S.voiceIdle()) { el.hidden = true; nextStep(); }
-      return;
-    }
     if (phase === "wait") {
       if (seen) { countT += dt; chip.textContent = "看到你啦，双拳护住下巴…"; if (countT > 0.8) { phase = "count"; countT = 3.4; lastBeep = 4; } }
       else { countT = 0; chip.textContent = "让克里看到你的肩膀和双手"; }
@@ -668,33 +624,43 @@
       el.hidden = false; el.classList.remove("small");
       if (n >= 1) { el.textContent = n; if (n < lastBeep) { sfx.beep(660); lastBeep = n; } }
       else { el.textContent = "开打！"; if (lastBeep > 0) { sfx.beep(990); lastBeep = 0; } }
-      if (countT <= 0) { el.hidden = true; beginRound(plan[pi].r); }
+      if (countT <= 0) { el.hidden = true; beginRound(0); }
+      return;
+    }
+    if (phase === "rest") {
+      restT -= dt;
+      el.hidden = false; el.classList.add("small");
+      const R = ROUNDS[round + 1];
+      el.innerHTML = restT > 3 ? `${R.intro}<br><span style="font-size:24px;color:#fff4c9">${R.sub}</span>` : String(Math.ceil(restT));
+      if (restT <= 3 && Math.ceil(restT) < lastBeep) { sfx.beep(660); lastBeep = Math.ceil(restT); }
+      if (restT <= 0) { el.hidden = true; el.classList.remove("small"); beginRound(round + 1); }
       return;
     }
     // play
-    el.hidden = true;
     if (!seen) { chip.textContent = "我看不到你了，回到画面里"; return; } // song time and cards pause
-    st += dt; activeSec += dt;
-    // a soft beat under everything, so it feels like a song
-    if (st >= nextBeatAt) { sfx.tick(); nextBeatAt += roundInfo.beat; }
-    if (useVoice) {
-      // no camera: call each punch just before it lands, then count it as thrown
-      for (const c of cues) {
-        if (!c.called && c.T - st < 0.45) { c.called = true; S.say(c.type === "duck" ? "蹲" : (c.hand === 0 ? "左" : "右") + SHORT[c.type].replace("上勾", "上勾"), true); }
-        if (!c.judged && st >= c.T) { c.judged = true; c.hitAt = st; c.result = "hit"; punchesTotal++; burst(laneX(c), hitY(), 6, COLORS[c.type]); rings.push({ x: laneX(c), y: hitY(), r: cardSize() * 0.55, t: 0, c: COLORS[c.type] }); }
-      }
-    } else {
-      chip.textContent = combo >= 8 ? "手感来了！" : chip.textContent;
-      for (const e of evs) judge(e, nowS);
-      for (const c of cues) if (!c.judged && st > c.T + WIN.OK) {
-        c.judged = true; c.hitAt = st;
-        if (c.wrongTry) { c.result = "wrong"; wrongs++; addScore(1); rings.push({ x: laneX(c), y: hitY(), r: cardSize() * 0.5, t: 0, c: "rgba(255,255,255,0.7)" }); continue; }
-        c.result = "miss"; misses++;
-        setCombo(0); sfx.miss();
-        float(laneX(c), hitY() - cardSize() * 0.8, "漏了", "rgba(255,255,255,0.6)", Math.round(cardSize() * 0.22));
-      }
+    playSec += dt; if (fever > 0) { fever -= dt; chip.textContent = "火力全开 ×2"; }
+    if (useVoice) for (const c of cues) {
+      // no camera: call each card just before it lands and count it as thrown
+      if (!c.called && c.T - st < 0.5) { c.called = true; window.Studio.say(c.type === "duck" ? "蹲" : (c.hand === 0 ? "左" : "右") + SHORT[c.type], true); }
+      if (!c.judged && !c.pushed && st >= c.T) (c.pushed = true, events.push({ hand: c.hand < 0 ? null : c.hand, type: c.type, scores: { jab: 1, hook: 1, upper: 1 }, t: nowS }));
     }
-    if (st > roundEnd && cues.every((c) => c.judged)) endRound();
+    chip.textContent = combo >= 8 ? "手感来了！" : ROUNDS[round].sub;
+    st += dt;
+    for (const e of evs) judge(e, nowS);
+    for (const c of cues) if (!c.judged && st > c.T + WIN.OK) {
+      c.judged = true; c.hitAt = st;
+      if (c.wrongTry) { c.result = "wrong"; wrongs++; addScore(1); rings.push({ x: laneX(c), y: hitY(), r: cardSize() * 0.5, t: 0, c: "rgba(255,255,255,0.7)" }); continue; }
+      c.result = "miss"; misses++;
+      setCombo(0); sfx.miss();
+      float(laneX(c), hitY() - cardSize() * 0.8, "漏了", "rgba(255,255,255,0.6)", Math.round(cardSize() * 0.22));
+    }
+    if (st > roundEnd && cues.every((c) => c.judged)) {
+      if (round < ROUNDS.length - 1) {
+        phase = "rest"; restT = 6; lastBeep = 4; sfx.bell();
+        toast(REST_LINES[round], 3800);
+        chip.textContent = "休息一下";
+      } else endGame();
+    }
   }
 
   // ---------- visuals ----------
@@ -706,6 +672,15 @@
   }
   function drawCard(c, x, y, S, alpha, label) {
     ctx.save(); ctx.globalAlpha = alpha;
+    if (c.egg === "keli") {
+      ctx.fillStyle = "#fff0f6"; ctx.beginPath(); ctx.arc(x, y, S * 0.46, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#3b2a3f"; ctx.beginPath(); ctx.arc(x - S * .14, y - S * .05, S * .05, 0, 7); ctx.arc(x + S * .14, y - S * .05, S * .05, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#3b2a3f"; ctx.lineWidth = S * .04; ctx.beginPath(); ctx.arc(x, y + S * .08, S * .14, 0.2, Math.PI - 0.2); ctx.stroke();
+      ctx.fillStyle = "rgba(255,122,162,.6)"; ctx.beginPath(); ctx.arc(x - S * .26, y + S * .08, S * .07, 0, 7); ctx.arc(x + S * .26, y + S * .08, S * .07, 0, 7); ctx.fill();
+      const fs = Math.round(S * 0.24); ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineWidth = fs * 0.22; ctx.strokeStyle = "rgba(20,12,36,0.9)";
+      ctx.strokeText("别打脸！", x, y + S * 0.52); ctx.fillStyle = "#ff7aa2"; ctx.fillText("别打脸！", x, y + S * 0.52); ctx.restore(); return;
+    }
+    if (c.egg === "gold") { const g = ctx.createRadialGradient(x, y, 2, x, y, S * .8); g.addColorStop(0, "rgba(255,216,107,.8)"); g.addColorStop(1, "rgba(255,216,107,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, S * .8, 0, 7); ctx.fill(); }
     drawIcon(ctx, c.type, c.hand, x, y, S * 0.46);
     const fs = Math.round(S * 0.32);
     ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
@@ -733,18 +708,18 @@
   }
 
   function drawCues() {
-    const R = roundInfo, Sz = cardSize(), yH = hitY(), top = -Sz;
+    const R = { lead: roundLead }, S = cardSize(), yH = hitY(), top = -S;
     for (const c of cues) {
       const x = laneX(c);
       if (c.judged) {
         const age = st - c.hitAt; if (age > 0.3 || c.result === "miss") continue;
-        drawCard(c, x, yH, Sz * (1 + age * 1.2), 1 - age / 0.3);
+        drawCard(c, x, yH, S * (1 + age * 1.2), 1 - age / 0.3);
         continue;
       }
       const ahead = c.T - st;
       if (ahead > R.lead) continue;
       const y = ahead >= 0 ? lerp(yH, top, ahead / R.lead) : yH + (-ahead) * 60;
-      drawCard(c, x, y, Sz, ahead < 0 ? Math.max(0.25, 1 + ahead * 1.5) : Math.min(1, (R.lead - ahead) * 4));
+      drawCard(c, x, y, S, ahead < 0 ? Math.max(0.25, 1 + ahead * 1.5) : Math.min(1, (R.lead - ahead) * 4));
     }
   }
 
@@ -845,7 +820,7 @@
 
   let last = performance.now();
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.min(0.05, (now - last) / 1000) * (window.__speed || 1); last = now;
     track(now);
     if (events.length) lastEv = events[events.length - 1];
     update(dt, now); draw(now, dt); drawDemos(now);
@@ -853,27 +828,24 @@
   }
   requestAnimationFrame(loop);
 
-  // ---------- controls ----------
-  function chips(id, val, fn) { document.querySelectorAll(`#${id} button`).forEach((b) => { b.style.background = b.dataset.v === val ? "linear-gradient(135deg, var(--gold), var(--rose))" : ""; b.style.color = b.dataset.v === val ? "var(--ink)" : ""; b.onclick = () => { fn(b.dataset.v); chips(id, b.dataset.v, fn); }; }); }
-  chips("lenChips", lenSel, (v) => (lenSel = v)); chips("intChips", inten, (v) => (inten = v));
-  // only show the punches she has unlocked
-  document.querySelectorAll("#moveCards .move").forEach((m) => { m.hidden = !STAGE_TYPES[stage].includes(m.dataset.m); });
-  $("stageNote").textContent = stage < 4 ? `现在先练${["", "直拳", "直拳和勾拳", "直拳、勾拳、上勾拳"][stage]}。连着两次打得不太吃力，就解锁下一种拳。` : "四种都解锁了。";
-  function pauseGame() { if (["idle", "end", "talk"].includes(phase) || paused) return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); last = performance.now(); });
-  $("pauseBtn").addEventListener("click", pauseGame);
-  $("resumeBtn").addEventListener("click", () => { paused = false; $("pauseScreen").hidden = true; last = performance.now(); });
-  $("endBtn").addEventListener("click", () => { paused = false; $("pauseScreen").hidden = true; if (phase === "practice") location.reload(); else endGame(); });
-  $("skipBtn").addEventListener("click", () => nextStep());
-  document.querySelectorAll("[data-talk]").forEach((b) => b.addEventListener("click", () => answerTalk(b.dataset.talk)));
-  $("talkStop").addEventListener("click", () => { showScreen(null); endGame(); });
+  document.addEventListener("visibilitychange", () => { paused = document.hidden; last = performance.now(); });
+  const goHome = () => {
+    phase = "idle"; $("hud").hidden = true; $("chip").hidden = true; $("practiceBar").hidden = true; $("combo").hidden = true; $("count").hidden = true;
+    $("startMsg").textContent = best > 0 ? "你的最高分：" + best : "";
+    showScreen("startScreen");
+  };
+  $("tempo").value = tempoIdx; $("tempoName").textContent = TEMPO_NAMES[tempoIdx];
+  $("tempo").addEventListener("input", () => { tempoIdx = +$("tempo").value; TEMPO = TEMPO_STEPS[tempoIdx]; $("tempoName").textContent = TEMPO_NAMES[tempoIdx]; window.Studio.store.set("boxingTempo", tempoIdx); });
   $("startBtn").addEventListener("click", () => { useVoice = false; startCamera(startGame); });
   $("voiceBtn").addEventListener("click", () => { useVoice = true; initAudio(); startGame(); });
   $("practiceBtn").addEventListener("click", () => startCamera(startPractice));
-  $("practiceGo").addEventListener("click", () => { initAudio(); useVoice = false; startGame(); });
-  $("practiceBack").addEventListener("click", () => location.reload());
-  window.__cues = () => cues.map((c) => [c.hand, c.type, c.T - st, c.judged]);
-  window.__bx = { get phase() { return phase; }, get countT() { return countT; }, get paused() { return paused; }, get hits() { return hits; }, get total() { return totalCues; }, get stage() { return stage; }, get pi() { return pi; }, skip: (sec) => { st += sec; stepT += sec; activeSec += sec; } };
+  $("practiceGo").addEventListener("click", () => { initAudio(); startGame(); });
+  $("practiceBack").addEventListener("click", goHome);
+  $("againBtn").addEventListener("click", () => { initAudio(); startGame(); });
+  // inside 今日组合 the camera opens straight away
+  if (window.Studio.chain.activeFor("boxing")) $("startMsg").textContent = "今日组合：准备好就点开始";
+  window.__bx = { get phase() { return phase; }, get score() { return score; }, get hits() { return hits; }, get total() { return totalCues; }, cues: () => cues.map((c) => [c.hand, c.type, c.T - st, c.judged, c.egg]) };
+  $("homeBtn").addEventListener("click", goHome);
 </script>
 </body>
 </html>
