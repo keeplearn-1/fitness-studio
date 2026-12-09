@@ -113,9 +113,56 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.9d";
+  const VERSION = "v12.9e";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
   window.Studio && (window.Studio.VERSION = VERSION);
+})();
+
+// ---------- blocks + 今日组合 (chain) ----------
+// Every block is a short, replayable page. A chain is a list of block ids played one after another.
+(function () {
+  const S = window.Studio; if (!S) return;
+  const me = document.currentScript && document.currentScript.src;
+  const ROOT = me ? new URL(".", me).href : new URL("./", location.href).href; // the cottage/ folder
+  S.ROOT = ROOT;
+  S.BLOCKS = [
+    { id: "warm", name: "热身", href: "gentle/?m=warm", min: 2, kind: "warm", what: "踏步、绕肩、轻蹲" },
+    { id: "boxing", name: "克里拳馆", href: "boxing/", min: 3, kind: "cardio", what: "跟节奏出拳" },
+    { id: "step", name: "踏步舞", href: "step/", min: 3, kind: "cardio", what: "跟鼓点踩步、抬膝" },
+    { id: "squat", name: "吊木板（深蹲）", href: "play/", min: 3, kind: "strength", pattern: "squat", what: "慢蹲出金木板" },
+    { id: "push", name: "敲钉子（扶墙推）", href: "play-push/", min: 3, kind: "strength", pattern: "push", needs: ["wall"], what: "慢靠近出金钉子" },
+    { id: "cool", name: "放松", href: "gentle/?m=cool", min: 2, kind: "cool", what: "转体、拉伸、慢呼吸" },
+  ];
+  S.block = (id) => S.BLOCKS.find((b) => b.id === id);
+  S.blockUrl = (b) => new URL(b.href, ROOT).href;
+  S.chain = {
+    get: () => S.store.get("studioChain", null),
+    start(list) { const c = { list, i: 0, startedAt: Date.now(), date: S.today() }; S.store.set("studioChain", c); location.href = S.blockUrl(S.block(list[0])); },
+    // the chain counts for this page only if it is today's chain and its current block is this one
+    activeFor(id) { const c = S.chain.get(); return c && c.date === S.today() && c.list[c.i] === id && !c.done ? c : null; },
+    stop() { const c = S.chain.get(); if (c) { c.done = true; S.store.set("studioChain", c); } },
+    // call when a block finishes; draws a "next" box into the given element (or does nothing outside a chain)
+    renderNext(el, id) {
+      const c = S.chain.activeFor(id); if (!c || !el) return false;
+      const last = c.i >= c.list.length - 1, nb = last ? null : S.block(c.list[c.i + 1]);
+      const box = document.createElement("div");
+      box.style.cssText = "text-align:left;background:rgba(159,240,207,.12);border:1px solid rgba(159,240,207,.5);border-radius:14px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.7;max-width:420px;width:100%;color:#fff8ec";
+      box.innerHTML = `<b>今日组合 · 第 ${c.i + 1}/${c.list.length} 块完成</b><br>${last ? "全部做完了！" : `下一块：${nb.name}（约 ${nb.min} 分钟）<br><span style="opacity:.8;font-size:13px"><span data-n>8</span> 秒后自动开始</span>`}`;
+      const mk = (t, ghost, fn) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:transparent;color:#fff8ec;border:1px solid rgba(255,230,170,.4)" : "background:linear-gradient(#ffe39a,#f2b64e);color:#4a2c00;border:none;font-weight:700"}`; b.onclick = fn; box.appendChild(b); return b; };
+      let timer = null;
+      const go = () => { clearInterval(timer); c.i++; S.store.set("studioChain", c); location.href = S.blockUrl(nb); };
+      const done = () => { clearInterval(timer); c.i++; c.done = true; S.store.set("studioChain", c); location.href = new URL("today/?done=1", ROOT).href; };
+      if (last) mk("看今日总结", false, done);
+      else {
+        mk(`开始：${nb.name}`, false, go);
+        mk("歇一会儿再开始", true, () => { clearInterval(timer); const n = box.querySelector("[data-n]"); if (n) n.parentElement.textContent = "歇好了点上面的按钮"; });
+        mk("跳过下一块", true, () => { clearInterval(timer); c.i += 2; if (c.i >= c.list.length) { c.done = true; S.store.set("studioChain", c); location.href = new URL("today/?done=1", ROOT).href; } else { S.store.set("studioChain", c); location.href = S.blockUrl(S.block(c.list[c.i])); } });
+        mk("今天就到这里", true, done);
+        let n = 8; timer = setInterval(() => { n--; const e = box.querySelector("[data-n]"); if (e) e.textContent = n; if (n <= 0) go(); }, 1000);
+      }
+      el.appendChild(box); return true;
+    },
+  };
 })();

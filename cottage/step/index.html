@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>踏步舞</title>
+<style>
+  :root { --paper:#fff8ec; --ink:#2b2a3f; --gold:#ffd86b; --mint:#8ff0c4; --line:rgba(255,224,138,.35); --panel:rgba(20,30,50,.85); --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; color-scheme:dark; }
+  * { box-sizing:border-box; } html,body { margin:0; height:100%; overflow:hidden; }
+  body { background:#14203a; color:var(--paper); font-family:var(--font); -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  canvas#g { position:fixed; inset:0; width:100%; height:100%; }
+  video { display:none; }
+  .hud { position:fixed; left:0; right:0; top:0; z-index:3; display:flex; justify-content:space-between; align-items:center; padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 0; gap:8px; }
+  .pill { background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font-size:14px; }
+  .pill b { color:var(--gold); font-size:18px; }
+  .icon { background:var(--panel); border:1px solid var(--line); color:var(--paper); border-radius:999px; width:40px; height:40px; font-size:15px; margin-left:6px; }
+  .chip { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); transform:translateX(-50%); z-index:3; background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:7px 16px; font-size:14px; white-space:nowrap; }
+  .count { position:fixed; inset:0; z-index:4; display:grid; place-items:center; pointer-events:none; font-size:100px; font-weight:800; color:var(--gold); text-shadow:0 6px 30px rgba(0,0,0,.5); text-align:center; }
+  .count.small { font-size:44px; }
+  .toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top,0px) + 70px); transform:translateX(-50%); z-index:4; background:var(--paper); color:var(--ink); border-radius:14px; padding:9px 15px; font-size:15px; max-width:88vw; text-align:center; opacity:0; transition:opacity .3s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .screen { position:fixed; inset:0; z-index:5; display:grid; place-items:center; padding:16px; overflow-y:auto; background:rgba(10,16,30,.6); }
+  .panel { width:min(430px,100%); background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:20px 18px; text-align:center; }
+  .panel h1 { margin:0 0 6px; font-size:28px; }
+  .panel p { margin:6px 0; line-height:1.6; font-size:15px; }
+  .moves { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; text-align:left; font-size:13.5px; }
+  .moves div { background:rgba(255,255,255,.06); border-radius:12px; padding:8px 10px; line-height:1.45; }
+  .moves b { font-size:16px; display:block; }
+  .btn { display:block; width:100%; border:0; border-radius:999px; padding:12px 20px; font-size:17px; font-weight:700; background:linear-gradient(135deg,var(--gold),#ff9a7a); color:var(--ink); font-family:inherit; margin-top:10px; text-decoration:none; }
+  .btn.ghost { background:transparent; color:var(--paper); border:1px solid var(--line); font-weight:500; font-size:15px; }
+  .big { font-size:48px; font-weight:800; color:var(--gold); margin:4px 0; }
+  .record { color:var(--mint); font-weight:700; }
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+<video id="cam" playsinline muted></video>
+<div class="hud" id="hud" hidden><div class="pill">回合 <b id="round">1</b>/3</div><div class="pill">得分 <b id="score">0</b></div><div><button class="icon" id="muteBtn">♪</button><button class="icon" id="pauseBtn">⏸</button></div></div>
+<div class="chip" id="chip" hidden></div>
+<div class="count" id="count" hidden></div>
+<div class="toast" id="toast"></div>
+
+<div class="screen" id="startScreen"><div class="panel">
+  <h1>踏步舞</h1>
+  <p>音符跟着鼓点落下，落进框里那一下做对应的动作。不跳，对膝盖友好，楼下听不到。</p>
+  <div class="moves">
+    <div><b style="color:#7fd6ff">← 左踏</b>左脚往左迈一步，右脚跟过去点一下</div>
+    <div><b style="color:#7fd6ff">右踏 →</b>右脚往右迈一步，左脚跟过去点一下</div>
+    <div><b style="color:#ff9ad1">抬左膝</b>左膝往上抬到舒服的高度，站稳</div>
+    <div><b style="color:#ff9ad1">抬右膝</b>右膝往上抬，手可以碰一下膝盖</div>
+    <div style="grid-column:span 2"><b style="color:#ffd86b">举手拍</b>两只手举过头顶拍一下</div>
+  </div>
+  <p style="font-size:14px">同一边做哪个动作都算打中；跟提示做对还有加分。</p>
+  <p>节奏：<b id="tempoName">中</b><br><input id="tempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
+  <p id="best" class="record"></p>
+  <button class="btn" id="camBtn">开摄像头开始</button>
+  <button class="btn ghost" id="voiceBtn">不开摄像头，跟口令跳</button>
+  <p style="font-size:12px;opacity:.7">摄像头：手机立在前面，退后到能拍到膝盖。</p>
+  <a class="btn ghost" href="../">回训练小屋</a>
+</div></div>
+<div class="screen" id="loadScreen" hidden><div class="panel"><p id="loadText">正在叫醒摄像头…</p></div></div>
+<div class="screen" id="pauseScreen" hidden><div class="panel"><h1>暂停中</h1><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div></div>
+<div class="screen" id="endScreen" hidden><div class="panel">
+  <h1>跳完啦</h1><div class="big" id="endScore">0</div><p id="endStats"></p><p id="endBest"></p><p id="endLine"></p>
+  <button class="btn" id="againBtn">再来一局</button><div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a>
+</div></div>
+
+<script src="../studio.js"></script>
+<script>
+const S = Studio, $ = (id) => document.getElementById(id);
+const cv = $("g"), ctx = cv.getContext("2d"), video = $("cam"), FONT = getComputedStyle(document.body).fontFamily;
+let W = 0, H = 0; function resize() { const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); } addEventListener("resize", resize); resize();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, pick = (a) => a[Math.floor(Math.random() * a.length)];
+const testMode = new URLSearchParams(location.search).has("test");
+
+// ---------- moves: lane 0 = her left, 1 = middle, 2 = her right ----------
+const MV = { sl: { lane: 0, name: "左踏", col: "#7fd6ff" }, sr: { lane: 2, name: "右踏", col: "#7fd6ff" }, kl: { lane: 0, name: "左膝", col: "#ff9ad1" }, kr: { lane: 2, name: "右膝", col: "#ff9ad1" }, clap: { lane: 1, name: "拍", col: "#ffd86b" } };
+const SAY = { sl: "左踏", sr: "右踏", kl: "左膝", kr: "右膝", clap: "拍手" };
+const ROUNDS = [
+  { beat: 0.75, lead: 2.2, len: 40, sub: "左右踏步", pats: ["sl sr", "sl sr sl sr", "sr sl", "sl sl sr sr"] },
+  { beat: 0.7, lead: 2.1, len: 40, sub: "加上抬膝", pats: ["sl kr", "sr kl", "kl kr", "sl sr kl kr", "kl kl kr kr"] },
+  { beat: 0.62, lead: 2.0, len: 42, sub: "全都来，还要拍手", pats: ["sl sr clap", "kl kr clap", "sl kr sr kl", "clap sl clap sr", "kl sr kr sl clap"] },
+];
+const TEMPO_STEPS = [1.3, 1.15, 1.0, 0.88, 0.78], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
+let tempoIdx = clamp(Number(S.store.get("stepTempo", 2)), 0, 4), TEMPO = TEMPO_STEPS[tempoIdx];
+$("tempo").value = tempoIdx; $("tempoName").textContent = TEMPO_NAMES[tempoIdx];
+$("tempo").oninput = () => { tempoIdx = +$("tempo").value; TEMPO = TEMPO_STEPS[tempoIdx]; $("tempoName").textContent = TEMPO_NAMES[tempoIdx]; S.store.set("stepTempo", tempoIdx); };
+let best = S.store.get("stepBest", 0); if (best) $("best").textContent = "最高分：" + best;
+
+// ---------- music: kick on the beat, hat in between, a little bass line ----------
+let ac = null, muted = false;
+function initAudio() { try { ac = ac || new AudioContext(); if (ac.state === "suspended") ac.resume(); } catch {} }
+function tone(f, d, type = "sine", v = .08, delay = 0) { if (muted || !ac) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02); }
+function kick() { if (muted || !ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .2); }
+const BASS = [110, 110, 147, 131, 110, 165, 147, 131];
+const sfx = { hit: () => tone(880, .08, "triangle", .07), perfect: () => { tone(1046, .1, "triangle", .07); tone(1568, .12, "triangle", .04, .04); }, miss: () => tone(220, .15, "sine", .03), gold: () => [988, 1319, 1760].forEach((f, i) => tone(f, .14, "sine", .07, i * .08)), bell: () => tone(1568, .8, "sine", .06), beep: (f) => tone(f, .1, "square", .04), end: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .3, "triangle", .07, i * .12)) };
+$("muteBtn").onclick = () => { muted = !muted; S.setMuted(muted); $("muteBtn").textContent = muted ? "×" : "♪"; };
+
+// ---------- camera: hips (side steps), knees (lifts), wrists (clap) ----------
+let landmarker = null, lastVT = -1, camReady = false, useCam = false, events = [], lastSeen = -1e9;
+const B = { baseX: null, sw: 0, gap: [0, 0], side: "c", knee: [false, false], clap: false, hip: null, knees: [null, null], wr: [null, null] };
+function mapPoint(lm) { const vw = video.videoWidth || 1, vh = video.videoHeight || 1, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; return { x: (W - dw) / 2 + (1 - lm.x) * dw, y: (H - dh) / 2 + lm.y * dh }; }
+async function startCamera() {
+  if (testMode) { camReady = true; return true; }
+  $("loadScreen").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
+  try { const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); video.srcObject = st; await video.play(); }
+  catch { $("loadScreen").hidden = true; return false; }
+  $("loadText").textContent = "正在加载身体识别…";
+  try {
+    const base = new URL("../../mp/", location.href).href, vision = await import(base + "vision_bundle.mjs");
+    const files = await vision.FilesetResolver.forVisionTasks(base.replace(/\/$/, ""));
+    const buf = new Uint8Array(await (await fetch(base + "pose_model.wasm")).arrayBuffer());
+    const o = (delegate) => ({ baseOptions: { modelAssetBuffer: buf, delegate }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .4, minTrackingConfidence: .35 });
+    try { landmarker = await vision.PoseLandmarker.createFromOptions(files, o("GPU")); } catch { landmarker = await vision.PoseLandmarker.createFromOptions(files, o("CPU")); }
+  } catch (e) { console.error(e); $("loadScreen").hidden = true; return false; }
+  $("loadScreen").hidden = true; camReady = true; return true;
+}
+function track(now) {
+  if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
+  let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
+  const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
+  const v = (i) => (lm[i] && (lm[i].visibility ?? 1)), P = (i) => mapPoint(lm[i]), T = now / 1000;
+  if (v(11) < .5 || v(12) < .5 || v(23) < .4 || v(24) < .4) return;
+  const ls = P(11), rs = P(12), lh = P(23), rh = P(24), sw = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+  B.sw = B.sw ? lerp(B.sw, sw, .1) : sw; lastSeen = now;
+  const hip = { x: (lh.x + rh.x) / 2, y: (lh.y + rh.y) / 2 }; B.hip = hip;
+  // side steps: the hips move off their usual spot by about a third of a shoulder width
+  if (B.baseX == null) B.baseX = hip.x;
+  const dx = (hip.x - B.baseX) / B.sw;
+  if (B.side === "c") { if (dx < -.3) { B.side = "l"; events.push({ type: "sl", t: T }); } else if (dx > .3) { B.side = "r"; events.push({ type: "sr", t: T }); } else B.baseX = lerp(B.baseX, hip.x, .02); }
+  else if (Math.abs(dx) < .14) B.side = "c";
+  else if (Math.abs(dx) > .3) B.baseX = lerp(B.baseX, hip.x, .01); // she moved her spot; follow slowly
+  // knee lifts: the knee rises about halfway toward the hip (screen-left knee = her left)
+  [[25, 0], [26, 1]].forEach(([i, k]) => {
+    if (v(i) < .4) { B.knees[k] = null; return; }
+    const kn = P(i); B.knees[k] = kn; const g = kn.y - hip.y;
+    if (!B.gap[k] || g > B.gap[k]) B.gap[k] = lerp(B.gap[k] || g, g, .3); else B.gap[k] = lerp(B.gap[k], g, .002);
+    const lane = kn.x < hip.x ? 0 : 1; // which side it shows on, in case the picture comes pre-mirrored
+    if (!B.knee[k] && g < .6 * B.gap[k]) { B.knee[k] = true; events.push({ type: lane === 0 ? "kl" : "kr", t: T }); }
+    else if (B.knee[k] && g > .82 * B.gap[k]) B.knee[k] = false;
+  });
+  // clap: both wrists above the nose
+  const wl = v(15) > .4 ? P(15) : null, wr = v(16) > .4 ? P(16) : null, n = v(0) > .4 ? P(0) : null; B.wr = [wl, wr];
+  if (wl && wr && n) { const up = wl.y < n.y - .15 * B.sw && wr.y < n.y - .15 * B.sw; if (up && !B.clap) { B.clap = true; events.push({ type: "clap", t: T }); } else if (!up && wl.y > ls.y && wr.y > rs.y) B.clap = false; }
+}
+const seen = (now) => !useCam || testMode || now - lastSeen < 1200;
+
+// ---------- game ----------
+const WIN = { PERFECT: .18, GOOD: .35, OK: .55 };
+let phase = "idle", paused = false, round = 0, st = 0, roundEnd = 0, cues = [], countT = 0, lastBeep = 0, restT = 0, nextBeat = 0, beatN = 0, rb = null;
+let score = 0, combo = 0, maxCombo = 0, hits = 0, perfects = 0, total = 0, fever = 0, playSec = 0, startedAt = 0, logged = false, keliShown = false, dancer = 0;
+let sparks = [], floats = [];
+function toast(t, ms = 2200) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
+function buildRound(r, t0) {
+  const R0 = ROUNDS[r], R = { ...R0, beat: R0.beat * TEMPO, lead: R0.lead * Math.max(1, TEMPO) }, out = [];
+  let t = 1.4, prev = -1;
+  while (t < R.len - 1.5) {
+    let i; do i = Math.floor(Math.random() * R.pats.length); while (i === prev && R.pats.length > 1); prev = i;
+    for (const m of R.pats[i].split(" ")) { const egg = Math.random() < .07 ? "gold" : !keliShown && r > 0 && Math.random() < .04 ? (keliShown = true, "keli") : null; out.push({ m, T: t0 + t, egg }); t += R.beat; }
+    t += R.beat;
+  }
+  return { cues: out, end: t0 + R.len, beat: R.beat, lead: R.lead };
+}
+function startGame() {
+  score = combo = maxCombo = hits = perfects = total = playSec = 0; fever = 0; logged = false; keliShown = false; startedAt = Date.now(); events = []; cues = []; sparks = []; floats = [];
+  $("score").textContent = 0; ["startScreen", "endScreen"].forEach((id) => ($(id).hidden = true)); $("hud").hidden = false; $("chip").hidden = false;
+  phase = useCam ? "wait" : "count"; countT = 3.4; lastBeep = 4; B.baseX = null;
+}
+function beginRound(r) { round = r; $("round").textContent = r + 1; rb = buildRound(r, st); cues = rb.cues; roundEnd = rb.end; total += cues.length; phase = "play"; nextBeat = st; beatN = 0; sfx.bell(); $("chip").textContent = ROUNDS[r].sub; }
+const laneX = (l) => [W * .2, W * .5, W * .8][l], hitY = () => clamp(H * .64, 220, H - 130), cardR = () => clamp(Math.min(W, H) * .11, 34, 62);
+function judge(ev) {
+  if (phase !== "play") return;
+  const te = st - Math.max(0, performance.now() / 1000 - ev.t), lane = MV[ev.type].lane;
+  let cue = null, bd = 1e9;
+  for (const c of cues) if (!c.judged && MV[c.m].lane === lane) { const d = Math.abs(te - c.T); if (d <= WIN.OK && d < bd) { cue = c; bd = d; } }
+  if (!cue) return;
+  cue.judged = true; cue.hitAt = st; cue.res = "hit"; hits++;
+  const grade = bd <= WIN.PERFECT ? 3 : bd <= WIN.GOOD ? 2 : 1, exact = ev.type === cue.m;
+  combo++; maxCombo = Math.max(maxCombo, combo); if (grade === 3) perfects++;
+  const pts = (grade + (combo >= 16 ? 2 : combo >= 8 ? 1 : 0) + (exact ? 1 : 0) + (cue.egg === "gold" ? 5 : cue.egg === "keli" ? 3 : 0)) * (fever > 0 ? 2 : 1);
+  score += pts; $("score").textContent = score;
+  grade === 3 ? sfx.perfect() : sfx.hit();
+  const x = laneX(MV[cue.m].lane), y = hitY();
+  for (let i = 0; i < (grade === 3 ? 12 : 6); i++) { const a = Math.random() * 6.28, sp = 120 + Math.random() * 220; sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, t: 0, c: cue.egg === "gold" ? "#ffd86b" : MV[cue.m].col }); }
+  floats.push({ x, y: y - 50, t: 0, text: grade === 3 ? pick(["完美！", "漂亮！", "对拍！"]) : grade === 2 ? "不错" : "踩到" });
+  if (cue.egg === "gold") { sfx.gold(); toast(pick(["金音符！", "叮——这一步值五分", "踩到宝了"])); }
+  if (cue.egg === "keli") toast(pick(["（克里跟着你扭了一下）", "你一跳我也想跳了", "这步伐，我给满分"]));
+  if (combo === 12 || combo === 30) { fever = 6; dancer = 6; toast(combo === 12 ? "进入状态！6 秒内分数翻倍" : "停不下来！再翻倍"); }
+  if (combo === 20 && !testMode) toast("克里在旁边跟着跳了起来（笑）");
+}
+function endGame() {
+  phase = "end"; $("chip").hidden = true; sfx.end(); S.stopVoice();
+  const rec = score > best; if (rec) { best = score; S.store.set("stepBest", best); }
+  $("endScore").textContent = score;
+  $("endStats").textContent = `踩中 ${hits}/${total}，完美 ${perfects} 次，最高连击 ${maxCombo}`;
+  $("endBest").innerHTML = rec && score ? '<span class="record">新纪录！</span>' : "最高分：" + best;
+  $("endLine").textContent = "克里：" + pick(["跳得我都想跟着动了", "脚步越来越稳了", "出汗了吧？喝口水", "再来一局我陪你"]);
+  if (!logged && playSec >= 20) { logged = true; S.appendLog({ id: "ks" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-step", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: Math.round(playSec / 6) / 10, score, hits: useCam ? hits : null, cues: total }, moves: [] }); }
+  $("chainBox").innerHTML = ""; S.chain.renderNext($("chainBox"), "step");
+  $("endScreen").hidden = false;
+}
+function update(dt, now) {
+  if (paused) return;
+  const evs = events; events = [];
+  if (["idle", "end"].includes(phase)) return;
+  const el = $("count"), chip = $("chip");
+  if (phase === "wait") { if (seen(now) && (lastSeen > 0 || testMode)) { countT = 3.4; lastBeep = 4; phase = "count"; } else chip.textContent = "退后一点，让镜头看到膝盖"; return; }
+  if (phase === "count") {
+    countT -= dt; const n = Math.ceil(countT - .4); el.hidden = false; el.classList.remove("small");
+    if (n >= 1) { el.textContent = n; if (n < lastBeep) { sfx.beep(660); lastBeep = n; } } else { el.textContent = "跳！"; if (lastBeep > 0) { sfx.beep(990); lastBeep = 0; } }
+    if (countT <= 0) { el.hidden = true; beginRound(0); } return;
+  }
+  if (phase === "rest") {
+    restT -= dt; el.hidden = false; el.classList.add("small"); el.innerHTML = restT > 3 ? `下一回合<br><span style="font-size:22px;color:#fff4c9">${ROUNDS[round + 1].sub}</span>` : String(Math.ceil(restT));
+    if (restT <= 0) { el.hidden = true; el.classList.remove("small"); beginRound(round + 1); } return;
+  }
+  if (!seen(now)) { chip.textContent = "我看不到你了，回到画面里"; return; }
+  st += dt; playSec += dt; if (fever > 0) fever -= dt; if (dancer > 0) dancer -= dt;
+  if (st >= nextBeat) { kick(); tone(BASS[beatN % 8], rb.beat * .9, "triangle", .05); setTimeout(() => tone(6000, .03, "square", .012), rb.beat * 500); nextBeat += rb.beat; beatN++; }
+  if (!useCam) for (const c of cues) {
+    if (!c.called && c.T - st < .5) { c.called = true; S.say(SAY[c.m], true); }
+    if (!c.pushed && st >= c.T) { c.pushed = true; events.push({ type: c.m, t: performance.now() / 1000 }); }
+  }
+  if (testMode && window.__ev) { window.__ev.forEach((e) => evs.push({ type: e, t: performance.now() / 1000 })); window.__ev = null; }
+  evs.forEach(judge);
+  for (const c of cues) if (!c.judged && st > c.T + WIN.OK) { c.judged = true; c.hitAt = st; c.res = "miss"; combo = 0; sfx.miss(); }
+  if (st > roundEnd && cues.every((c) => c.judged)) { if (round < 2) { phase = "rest"; restT = 6; sfx.bell(); toast(round === 0 ? "喝口水，下一回合加上抬膝" : "最后一回合，还要举手拍"); } else endGame(); }
+}
+
+// ---------- drawing ----------
+const stars = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * .6, s: Math.random() * 1.4 + .4, p: Math.random() * 6 }));
+function draw(now, dt) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, fever > 0 ? "#3a1f5a" : "#14203a"); g.addColorStop(1, fever > 0 ? "#7a3a7a" : "#3a5a8a"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (useCam && video.readyState >= 2 && video.srcObject) { const vw = video.videoWidth, vh = video.videoHeight, s = Math.max(W / vw, H / vh), dw = vw * s, dh = vh * s; ctx.save(); ctx.globalAlpha = .28; ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, (W - dw) / 2, (H - dh) / 2, dw, dh); ctx.restore(); }
+  stars.forEach((s) => { ctx.globalAlpha = .3 + .35 * Math.sin(now * .0015 + s.p); ctx.fillStyle = "#fff4c9"; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+  // a pulsing dance floor on the beat
+  const pulse = rb && phase === "play" ? Math.max(0, 1 - ((st - (nextBeat - rb.beat)) / rb.beat)) : 0;
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = `rgba(255,255,255,${.04 + (i % 2 ? pulse * .08 : 0)})`; ctx.fillRect(i * W / 6, hitY() + 50, W / 6, H); }
+  if (phase === "play" || phase === "rest") {
+    const R = cardR(), y = hitY();
+    [0, 1, 2].forEach((l) => { if (l === 1 && round < 2) return; ctx.strokeStyle = "rgba(255,240,250,.4)"; ctx.setLineDash([8, 8]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(laneX(l), y, R * 1.15, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "rgba(255,240,250,.15)"; ctx.font = `900 ${Math.round(R * .8)}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(["左", "拍", "右"][l], laneX(l), y); });
+    for (const c of cues) {
+      const x = laneX(MV[c.m].lane), ahead = c.T - st;
+      if (c.judged) { const a = st - c.hitAt; if (c.res !== "hit" || a > .3) continue; ctx.globalAlpha = 1 - a / .3; note(c, x, y, R * (1 + a)); ctx.globalAlpha = 1; continue; }
+      if (ahead > rb.lead) continue;
+      const yy = ahead >= 0 ? lerp(y, -R, ahead / rb.lead) : y + -ahead * 60; ctx.globalAlpha = ahead < 0 ? Math.max(.25, 1 + ahead * 1.5) : 1; note(c, x, yy, R); ctx.globalAlpha = 1;
+    }
+  }
+  if (dancer > 0) { const x = W * .5, y = H * .36, k = Math.sin(now / 120); ctx.save(); ctx.translate(x, y); ctx.rotate(k * .15); ctx.fillStyle = "#fff0f6"; ctx.beginPath(); ctx.arc(0, -30, 16, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff0f6"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 20); ctx.moveTo(0, 0); ctx.lineTo(-20, -18 + k * 10); ctx.moveTo(0, 0); ctx.lineTo(20, -18 - k * 10); ctx.moveTo(0, 20); ctx.lineTo(-12, 44); ctx.moveTo(0, 20); ctx.lineTo(12, 40 - k * 8); ctx.stroke(); ctx.fillStyle = "#3b2a3f"; ctx.fillRect(-7, -33, 3, 3); ctx.fillRect(4, -33, 3, 3); ctx.restore(); }
+  if (useCam) { [B.knees[0], B.knees[1], ...B.wr].forEach((p) => { if (!p) return; ctx.fillStyle = "rgba(143,240,196,.8)"; ctx.beginPath(); ctx.arc(p.x, p.y, 10, 0, 7); ctx.fill(); }); }
+  sparks = sparks.filter((p) => (p.t += dt) < .6); sparks.forEach((p) => { p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; ctx.globalAlpha = 1 - p.t / .6; ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); });
+  floats = floats.filter((f) => (f.t += dt) < .8); floats.forEach((f) => { ctx.globalAlpha = 1 - f.t / .8; ctx.fillStyle = "#fff4c9"; ctx.font = `900 22px ${FONT}`; ctx.textAlign = "center"; ctx.fillText(f.text, f.x, f.y - f.t * 40); }); ctx.globalAlpha = 1;
+}
+function note(c, x, y, R) {
+  const m = MV[c.m];
+  if (c.egg === "gold") { const g = ctx.createRadialGradient(x, y, 2, x, y, R * 1.8); g.addColorStop(0, "rgba(255,216,107,.8)"); g.addColorStop(1, "rgba(255,216,107,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.8, 0, 7); ctx.fill(); }
+  ctx.fillStyle = c.egg === "keli" ? "#fff0f6" : c.egg === "gold" ? "#ffd86b" : m.col; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = "#1d1a2e"; ctx.font = `900 ${Math.round(R * (c.egg === "keli" ? .42 : .55))}px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(c.egg === "keli" ? "克里" : m.name, x, y);
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000) * (window.__speed || 1); last = now; track(now); update(dt, now); draw(now, dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+$("camBtn").onclick = async () => { initAudio(); const ok = camReady || await startCamera(); if (!ok) { alert("摄像头没打开，先跟口令跳吧。"); useCam = false; } else useCam = true; startGame(); };
+$("voiceBtn").onclick = () => { initAudio(); useCam = false; startGame(); };
+$("againBtn").onclick = () => { initAudio(); startGame(); };
+function pause() { if (["idle", "end"].includes(phase) || paused) return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }
+$("pauseBtn").onclick = pause; document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); last = performance.now(); });
+$("resumeBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; last = performance.now(); };
+$("endBtn").onclick = () => { paused = false; $("pauseScreen").hidden = true; endGame(); };
+window.__st = { get phase() { return phase; }, get score() { return score; }, get hits() { return hits; }, get total() { return total; }, cues: () => cues.map((c) => [c.m, c.T - st, c.judged]), skip: (s) => { st += s; } };
+</script>
+</body>
+</html>
