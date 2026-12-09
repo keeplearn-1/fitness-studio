@@ -76,7 +76,7 @@ const sfx = { tap: () => { tone(1200, .05, "square", .07); setTimeout(() => tone
 
 // ---------- camera (side view): distance from nose to hands, in torso lengths. Smaller = closer to the wall ----------
 const video = $("vid"); let landmarker = null, stream = null, lastVT = -1, useCam = false;
-const body = { r: null, seen: -1e9 };
+const body = { r: null, seen: -1e9 }; let calibBuf = null, cBuf = [];
 async function openCamera() {
   $("load").hidden = false; $("loadText").textContent = "正在叫醒摄像头…";
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); video.srcObject = stream; await video.play(); }
@@ -96,19 +96,20 @@ function track(now) {
   if (!useCam || testMode || !landmarker || video.readyState < 2 || video.currentTime === lastVT) return; lastVT = video.currentTime;
   let r; try { r = landmarker.detectForVideo(video, now); } catch { return; }
   const lm = r.landmarks && r.landmarks[0]; if (!lm) return;
-  const P = (i) => (lm[i] && (lm[i].visibility ?? 1) > .4 ? lm[i] : null), avg = (a) => { a = a.filter(Boolean); return a.length ? { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length } : null; };
-  const nose = P(0), wr = avg([P(15), P(16)]), sh = avg([P(11), P(12)]), hip = avg([P(23), P(24)]);
+  const P = (i, th = .4) => (lm[i] && (lm[i].visibility ?? 1) > th ? lm[i] : null), avg = (a) => { a = a.filter(Boolean); return a.length ? { x: a.reduce((s, p) => s + p.x, 0) / a.length, y: a.reduce((s, p) => s + p.y, 0) / a.length } : null; };
+  const nose = P(0), wr = avg([P(15, .6), P(16, .6)]), sh = avg([P(11), P(12)]), hip = avg([P(23), P(24)]);
   if (!nose || !wr || !sh || !hip) return;
   const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y); if (torso < .05) return;
   const raw = Math.hypot(nose.x - wr.x, nose.y - wr.y) / torso;
   body.r = now - body.seen < 500 && body.r != null ? lerp(body.r, raw, .5) : raw; body.seen = now;
+  if (calibBuf) calibBuf.push(body.r);
 }
 const visible = (now) => (testMode ? window.__p != null : body.r != null && now - body.seen < 800);
 let calib = null;
 const closeness = () => (testMode ? window.__p || 0 : calib ? clamp((calib - body.r) / (calib * .4), 0, 1) : 0);
 
 // ---------- state ----------
-let ph = "intro", set = 0, reps = 0, arm = 0, prevArm = 0, inPush = false, pushStart = 0, nails = [], strike = 0, gold = 0, bent = 0, paused = false, running = false, startedAt = 0, beat = null, calT = 0, camLostT = 0, results = [], charm = null, cur = null, endingNow = false, restTimer = null;
+let lastStrikeAt = -1e9, ph = "intro", set = 0, reps = 0, arm = 0, prevArm = 0, inPush = false, pushStart = 0, nails = [], strike = 0, gold = 0, bent = 0, paused = false, running = false, startedAt = 0, beat = null, calT = 0, camLostT = 0, results = [], charm = null, cur = null, endingNow = false, restTimer = null;
 const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
 function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
 
@@ -133,19 +134,26 @@ function onStrike(slowMs, fastBack) {
 
 function tick(dt, now) {
   if (ph === "calib") {
-    if (visible(now)) { calT += dt; camLostT = 0; if (calT > 1.2) { calib = testMode ? 1 : body.r; ph = "cam"; S.say("好，开始。慢慢靠近墙。"); msg("慢慢靠近墙，再推回来", "数 2 下靠近，钉子会变成金的"); } }
-    else { calT = 0; camLostT += dt; msg("还没认出你，调一下手机位置", "要拍到头、肩膀和手"); if (camLostT > 12) toVoice("镜头一直认不出来"); }
+    if (visible(now)) { if (!calibBuf) calibBuf = []; calT += dt; camLostT = 0; if (calT > 1.2) { calib = testMode || !calibBuf.length ? (testMode ? 1 : body.r) : [...calibBuf].sort((a, b) => a - b)[calibBuf.length >> 1]; calibBuf = null; ph = "cam"; S.say("好，开始。慢慢靠近墙。"); msg("慢慢靠近墙，再推回来", "数 2 下靠近，钉子会变成金的"); } }
+    else { calT = 0; calibBuf = null; camLostT += dt; msg("还没认出你，调一下手机位置", "要拍到头、肩膀和手"); if (camLostT > 12) toVoice("镜头一直认不出来"); }
     return;
   }
   if (ph === "cam") {
     if (!visible(now)) { camLostT += dt; if (camLostT > 1.5) inPush = false; if (camLostT > 6) toVoice("镜头看不到你了"); return; }
     camLostT = 0;
-    const c = closeness(); prevArm = arm; arm = lerp(arm, c, .4);
+    // median of the last 9 readings kills single-frame jumps (a wobble, a hand the camera loses for a moment)
+    cBuf.push(closeness()); if (cBuf.length > 9) cBuf.shift();
+    const c = [...cBuf].sort((a, b) => a - b)[cBuf.length >> 1]; prevArm = arm; arm = lerp(arm, c, .3);
     const v = (arm - prevArm) / Math.max(dt, .001);
     if (!inPush && arm > .12 && !pushStart) pushStart = now;
-    if (!inPush && arm > .55) { inPush = true; cur = { peak: arm, peakAt: now, maxBack: 0 }; }
+    if (!inPush && arm > .65) { inPush = true; cur = { peak: arm, peakAt: now, maxBack: 0, at: now }; }
     if (inPush) { if (arm > cur.peak) { cur.peak = arm; cur.peakAt = now; } cur.maxBack = Math.max(cur.maxBack, -v); }
-    if (inPush && arm < .2) { inPush = false; onStrike(cur.peakAt - pushStart >= 1200 ? 1500 : 0, cur.maxBack > 3.4); pushStart = 0; cur = null; }
+    if (inPush && arm < .15) {
+      inPush = false;
+      // a real wall push takes well over a second; anything quicker is a wobble, not a rep
+      if (now - cur.at >= 250 && now - lastStrikeAt >= 1200) { lastStrikeAt = now; onStrike(cur.peakAt - pushStart >= 1200 ? 1500 : 0, cur.maxBack > 3.4); }
+      pushStart = 0; cur = null;
+    }
     if (!inPush && arm < .08) pushStart = 0;
     return;
   }
