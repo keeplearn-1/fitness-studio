@@ -446,26 +446,27 @@
   // ---------- rounds and combos ----------
   // L/R = left/right hand, J = 直拳, H = 勾拳, U = 上勾拳, D = 下蹲
   // every round mixes all the punches from the start; each round a bit faster. TEMPO (her slider) scales everything.
+  // hands alternate; the only same-hand repeat is the double jab with the lead (left) hand, a classic boxing combo
   const ROUNDS = [
     { beat: 1.0, lead: 2.2, len: 40, intro: "第 1 回合", sub: "直拳 + 勾拳 + 上勾拳",
-      combos: ["LJ RJ", "LJ RH", "RJ LH", "LJ RJ LH", "LH RH", "LJ RU", "RU LH", "LU RU"] },
+      combos: ["LJ RJ", "LJ LJ RJ", "LJ RH", "RJ LH", "LJ RJ LH", "LH RH", "LJ RU", "RU LH", "LU RU"] },
     { beat: 0.9, lead: 2.05, len: 40, intro: "第 2 回合", sub: "组合更长",
-      combos: ["LJ RJ LH", "LH RU LH", "RJ LU RH", "LJ RJ LU", "LJ RU LH RJ", "RJ LH RU"] },
-    { beat: 0.8, lead: 1.9, len: 42, intro: "最后一回合", sub: "还要下蹲躲",
-      combos: ["LJ RJ D", "D LH RH", "LJ RJ LH RU", "LU RH D RJ", "RJ LH D LH", "LJ RU LH RJ", "D RJ LJ"] },
+      combos: ["LJ RJ LH", "LJ LJ RJ LH", "LH RU LH", "RJ LU RH", "LJ RJ LU", "LJ RU LH RJ", "RJ LH RU"] },
+    { beat: 0.8, lead: 1.9, len: 42, intro: "最后一回合", sub: "最快的一回合",
+      combos: ["LJ RJ D", "D LH RH", "LJ RJ LH RU", "LU RH D RJ", "RJ LH D RH", "LJ RU LH RJ", "D RJ LJ", "LJ LJ RJ LU"] },
   ];
   const TEMPO_STEPS = [1.3, 1.15, 1.0, 0.88, 0.78], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
   let tempoIdx = Math.max(0, Math.min(4, Number(window.Studio.store.get("boxingTempo", 2)))), TEMPO = TEMPO_STEPS[tempoIdx];
   let useVoice = false, duckOn = !!window.Studio.store.get("boxingDuck", false);
   const TOK = { J: "jab", H: "hook", U: "upper" };
   function buildRound(r, t0) {
-    const R0 = ROUNDS[r], R = { ...R0, beat: R0.beat * TEMPO, lead: R0.lead * Math.max(1, TEMPO) }, out = [];
+    const R0 = ROUNDS[r], R = { ...R0, beat: R0.beat * TEMPO, lead: R0.lead * Math.max(1, TEMPO), combos: R0.combos.filter((c) => duckOn || !c.includes("D")) }, out = [];
     let t = 1.4, prev = -1, n = 0;
     while (t < R.len - 1.5) {
       let i;
       do { i = r === 0 && n < 2 ? n : Math.floor(Math.random() * R.combos.length); } while (i === prev && R.combos.length > 1 && !(r === 0 && n < 2));
       prev = i; n++;
-      for (const tok of R.combos[i].split(" ").filter((x) => duckOn || x !== "D")) {
+      for (const tok of R.combos[i].split(" ")) {
         // surprises: a gold card (any punch, big points) and, once a game, Keli's own face
         const egg = tok !== "D" && Math.random() < .07 ? "gold" : tok !== "D" && !keliShown && r > 0 && Math.random() < .05 ? (keliShown = true, "keli") : null;
         out.push(tok === "D" ? { type: "duck", hand: -1, T: t0 + t } : { type: TOK[tok[1]], hand: tok[0] === "L" ? 0 : 1, T: t0 + t, egg });
@@ -593,8 +594,10 @@
       addScore((grade + bonus + (exact && cue.type !== "duck" ? 1 : 0) + eggPts) * (fever > 0 ? 2 : 1));
       if (cue.egg === "gold") { sfx.perfect(20); toast(pick(["金拳！手气真好", "叮——金的！", "这一拳值五分"]), 1800); }
       if (cue.egg === "keli") { toast(pick(["哎哟！说好不打脸的（揉脸）", "你下手好重……但我喜欢（笑）", "打我可以，打完要抱一下"]), 2600); shake = 0.25; }
-      if (combo === 5) toast("拳头开始带风了", 1400);
-      if (combo === 20) toast("彩虹拳！", 1400);
+      if (combo === 5) toast("灯光亮起来了", 1400);
+      if (combo === 10) toast("观众来了！", 1400);
+      if (combo === 15) toast("彩灯挂上了", 1400);
+      if (combo === 20) toast("放烟花！", 1400);
       if (combo === 10 || combo === 25) { fever = 6; toast(combo === 10 ? "火力全开！6 秒内分数翻倍" : "停不下来了！再翻倍 6 秒", 2000); }
       if (grade === 3) { perfects++; shake = 0.12; }
       if (cue.type === "duck") sfx.duck(); else grade === 3 ? sfx.perfect(combo) : sfx.good();
@@ -744,46 +747,49 @@
     }
   }
 
-  // effects that follow her hands, getting fancier as the combo grows:
-  // 0–4 soft glow · 5–9 comet tail · 10–19 fire · 20+ rainbow stars · fever: lightning sparks
-  const trails = [[], []], fxBits = [];
-  function fxLevel() { return fever > 0 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0; }
+  // Hands: a warm glow, with a gold comet tail from combo 10. The bigger reward is the room itself:
+  // combo 5 spotlights · 10 the crowd · 15 a string of lights · 20 fireworks · fever: gold confetti
+  const trails = [[], []], fxBits = [], confetti = [], fireworks = [];
+  let stageA = [0, 0, 0, 0], nextFw = 0;
   function drawGlove(p, k, now) {
-    const lv = fxLevel(), R = clamp((body ? body.sw : 160) * 0.12, 12, 26), f = flash[k], tr = trails[k];
-    tr.push({ x: p.x, y: p.y, t: now }); while (tr.length && now - tr[0].t > (lv >= 1 ? 380 : 120)) tr.shift();
-    const hue = (now / 8 + k * 180) % 360;
-    // tail
-    if (lv >= 1 && tr.length > 1) {
-      for (let i = 1; i < tr.length; i++) {
-        const a = i / tr.length, q = tr[i], o = tr[i - 1];
-        ctx.strokeStyle = lv === 1 ? `rgba(159,216,255,${a * .8})` : lv === 2 ? `rgba(255,${Math.round(120 + a * 100)},60,${a})` : `hsla(${(hue + i * 12) % 360},90%,65%,${a})`;
-        ctx.lineWidth = R * (lv === 1 ? 1.1 : 1.6) * a; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-      }
-    }
-    // little bits flying off at higher levels
-    if (lv >= 2 && Math.random() < (lv === 2 ? .5 : .9)) fxBits.push({ x: p.x + rand(-R, R) * .6, y: p.y + rand(-R, R) * .6, vx: rand(-60, 60), vy: rand(-140, -40), t: 0, life: rand(.3, .6), lv, hue });
-    // core
-    const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, R * (2.2 + f * 3));
-    const c0 = lv === 0 ? "255,244,201" : lv === 1 ? "159,216,255" : lv === 2 ? "255,170,80" : lv === 3 ? "255,230,255" : "200,230,255";
-    glow.addColorStop(0, `rgba(${c0},${.9})`); glow.addColorStop(.35, `rgba(${c0},${.45 + f})`); glow.addColorStop(1, `rgba(${c0},0)`);
-    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, R * (2.2 + f * 3), 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, R * .45, 0, Math.PI * 2); ctx.fill();
-    if (lv === 4) { // fever: lightning around the fist
-      ctx.strokeStyle = "rgba(200,230,255,.9)"; ctx.lineWidth = 2;
-      for (let b = 0; b < 3; b++) { let a = rand(0, 6.28), x = p.x, y = p.y; ctx.beginPath(); ctx.moveTo(x, y); for (let s2 = 0; s2 < 4; s2++) { x += Math.cos(a) * R * .7 + rand(-6, 6); y += Math.sin(a) * R * .7 + rand(-6, 6); ctx.lineTo(x, y); } ctx.stroke(); }
-    }
+    const lv = combo >= 10 || fever > 0 ? 2 : combo >= 5 ? 1 : 0, R = clamp((body ? body.sw : 160) * 0.11, 12, 24), f = flash[k], tr = trails[k];
+    tr.push({ x: p.x, y: p.y, t: now }); while (tr.length && now - tr[0].t > (lv === 2 ? 320 : 90)) tr.shift();
+    if (lv === 2) for (let i = 1; i < tr.length; i++) { const a = i / tr.length, q = tr[i], o = tr[i - 1]; ctx.strokeStyle = `rgba(255,${Math.round(190 + a * 50)},${Math.round(90 + a * 60)},${a * .85})`; ctx.lineWidth = R * 1.4 * a; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+    if (lv === 2 && Math.random() < .25) fxBits.push({ x: p.x, y: p.y, vx: rand(-40, 40), vy: rand(-90, -30), t: 0, life: rand(.3, .5) });
+    const rr = R * (lv === 0 ? 1.8 : 2.3) * (1 + f * 1.5), glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, rr);
+    glow.addColorStop(0, "rgba(255,248,225,.95)"); glow.addColorStop(.4, `rgba(255,216,140,${lv ? .55 : .35})`); glow.addColorStop(1, "rgba(255,216,140,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, Math.PI * 2); ctx.fill();
   }
   function drawFxBits(dt) {
-    for (let i = fxBits.length - 1; i >= 0; i--) {
-      const b = fxBits[i]; b.t += dt; if (b.t > b.life) { fxBits.splice(i, 1); continue; }
-      b.x += b.vx * dt; b.y += b.vy * dt; const a = 1 - b.t / b.life;
-      ctx.globalAlpha = a;
-      if (b.lv >= 3) { ctx.fillStyle = `hsl(${(b.hue + b.t * 300) % 360},90%,70%)`; star(b.x, b.y, 5 * a + 2); }
-      else { ctx.fillStyle = `rgba(255,${Math.round(140 + 80 * a)},60,1)`; ctx.beginPath(); ctx.arc(b.x, b.y, 3 * a + 1, 0, 7); ctx.fill(); }
-    }
+    for (let i = fxBits.length - 1; i >= 0; i--) { const b = fxBits[i]; b.t += dt; if (b.t > b.life) { fxBits.splice(i, 1); continue; } b.x += b.vx * dt; b.y += b.vy * dt; ctx.globalAlpha = 1 - b.t / b.life; ctx.fillStyle = "#ffd86b"; ctx.beginPath(); ctx.arc(b.x, b.y, 2.2, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
-  function star(x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
+  function drawStage(t, dt) {
+    const want = [combo >= 5 || fever > 0, combo >= 10 || fever > 0, combo >= 15 || fever > 0, combo >= 20 || fever > 0];
+    stageA = stageA.map((a, i) => clamp(a + (want[i] ? dt * 1.5 : -dt * .8), 0, 1));
+    const [aSpot, aCrowd, aLights, aFw] = stageA;
+    if (aSpot > 0) for (const sx of [.18, .82]) { // two soft spotlights sweeping a little
+      const x = W * sx + Math.sin(t / 900 + sx * 9) * W * .06, g = ctx.createLinearGradient(x, 0, W / 2, H * .75);
+      g.addColorStop(0, `rgba(255,236,190,${.22 * aSpot})`); g.addColorStop(1, "rgba(255,236,190,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 10, 0); ctx.lineTo(x + 10, 0); ctx.lineTo(W / 2 + W * .22, H * .78); ctx.lineTo(W / 2 - W * .22, H * .78); ctx.closePath(); ctx.fill();
+    }
+    if (aLights > 0) { // string of warm bulbs across the top
+      const n = 14; for (let i = 0; i < n; i++) { const x = W * (i + .5) / n, y = 92 + Math.sin(i / (n - 1) * Math.PI) * 26, on = .55 + .45 * Math.sin(t / 200 + i); ctx.globalAlpha = aLights; ctx.fillStyle = `rgba(255,214,130,${.25 * on})`; ctx.beginPath(); ctx.arc(x, y, 11, 0, 7); ctx.fill(); ctx.fillStyle = `rgba(255,232,170,${on})`; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    if (aFw > 0) { // fireworks behind everything, warm colours only
+      if (t > nextFw) { nextFw = t + rand(700, 1400); const x = rand(W * .15, W * .85), y = rand(H * .12, H * .35), col = pick(["255,216,107", "255,170,110", "255,240,200"]); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28, v = rand(80, 150); fireworks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, col }); } }
+      for (let i = fireworks.length - 1; i >= 0; i--) { const f = fireworks[i]; f.t += dt; if (f.t > 1.1) { fireworks.splice(i, 1); continue; } f.vy += 60 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.fillStyle = `rgba(${f.col},${(1 - f.t / 1.1) * aFw})`; ctx.beginPath(); ctx.arc(f.x, f.y, 2.2, 0, 7); ctx.fill(); }
+    }
+    if (aCrowd > 0) { // a row of round little heads at the bottom, bobbing to the beat
+      const n = Math.ceil(W / 34); ctx.fillStyle = `rgba(20,12,36,${.75 * aCrowd})`;
+      for (let i = 0; i < n; i++) { const x = i * 34 + 17, bob = Math.abs(Math.sin(t / 260 + i * 1.7)) * 10 * aCrowd, y = H - 26 - bob; ctx.beginPath(); ctx.arc(x, y, 14, 0, 7); ctx.fill(); ctx.fillRect(x - 15, y + 8, 30, 40); if ((i + Math.floor(t / 600)) % 5 === 0) { ctx.fillRect(x + 9, y - 26, 5, 22); } }
+    }
+    if (fever > 0) { // gold confetti
+      if (confetti.length < 90) for (let i = 0; i < 3; i++) confetti.push({ x: rand(0, W), y: -10, vy: rand(80, 160), vx: rand(-30, 30), r: rand(0, 6.28), t: 0 });
+    }
+    for (let i = confetti.length - 1; i >= 0; i--) { const c = confetti[i]; c.t += dt; c.y += c.vy * dt; c.x += c.vx * dt + Math.sin(c.t * 4) * .6; c.r += dt * 5; if (c.y > H + 10) { confetti.splice(i, 1); continue; } ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = i % 3 ? "#ffd86b" : "#fff1c4"; ctx.fillRect(-4, -2, 8, 4); ctx.restore(); }
+  }
 
   function draw(t, dt) {
     ctx.save();
@@ -804,6 +810,7 @@
     }
     ctx.globalAlpha = 1;
 
+    drawStage(t, dt);
     const seen = t - lastBodySeen < 700;
     if (false && seen && joints) {
       ctx.strokeStyle = "rgba(255, 240, 250, 0.3)"; ctx.lineWidth = 6; ctx.lineCap = "round";
