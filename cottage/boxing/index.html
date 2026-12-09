@@ -74,6 +74,7 @@
   <div style="display:flex;gap:8px;align-items:center">
     <div class="pill">最高 <b id="bestHud">0</b></div>
     <button class="iconbtn" id="muteBtn" aria-label="声音">♪</button>
+    <button class="iconbtn" id="pauseBtn" aria-label="暂停">⏸</button>
   </div>
 </div>
 <div class="combo" id="combo" hidden></div>
@@ -102,6 +103,7 @@
     <p>左边的卡用左手，右边的卡用右手。三个回合，越来越快，一局大约 2 分半。</p>
     <p style="font-size:14px">出拳不用太在意认没认对，那一边、那一下出拳就算打中；拳法跟提示做对还有加分。<br>蹬地转腰出拳，手肘留点弯，打完收回下巴。</p>
     <p>节奏：<b id="tempoName">中</b><br><input id="tempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
+    <p><label style="font-size:15px"><input type="checkbox" id="duckOn"> 最后一回合加「下蹲躲」</label></p>
     <p id="startMsg" class="record"></p>
     <div class="btns">
       <button class="btn" id="startBtn">开始</button>
@@ -110,6 +112,19 @@
     </div>
     <p><a href="../" style="color:#fff4c9">回训练小屋</a></p>
     <p class="tiny">退后一两步，让镜头看到肩膀和双手。画面只在你的设备上识别。</p>
+  </div>
+</div>
+
+<div class="screen" id="pauseScreen" hidden>
+  <div class="panel">
+    <h1>暂停中</h1>
+    <p>节奏：<b id="pTempoName">中</b><br><input id="pTempo" type="range" min="0" max="4" step="1" style="width:80%"></p>
+    <p class="tiny">改了马上生效，没落下的卡片会跟着变快或变慢。</p>
+    <div class="btns" style="flex-direction:column">
+      <button class="btn" id="resumeBtn">继续</button>
+      <button class="btn ghost" id="quitBtn">结束这一局（记下分数）</button>
+      <a class="btn ghost" href="../" style="text-decoration:none">回训练小屋</a>
+    </div>
   </div>
 </div>
 
@@ -379,7 +394,7 @@
   }
 
   function track(now) {
-    if (testMode) { setBody(W / 2, H * 0.45, Math.min(W, H) * 0.28, now); return; }
+    if (testMode) { setBody(W / 2, H * 0.45, Math.min(W, H) * 0.28, now); [0, 1].forEach((k) => { wrists[k] = { x: W / 2 + (k ? 60 : -60) + Math.sin(now / 300 + k) * 50, y: H * 0.4 + Math.cos(now / 260) * 40, seen: now }; }); return; }
     if (!landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
     lastVideoTime = video.currentTime;
     let res;
@@ -441,7 +456,7 @@
   ];
   const TEMPO_STEPS = [1.3, 1.15, 1.0, 0.88, 0.78], TEMPO_NAMES = ["很慢", "慢", "中", "快", "很快"];
   let tempoIdx = Math.max(0, Math.min(4, Number(window.Studio.store.get("boxingTempo", 2)))), TEMPO = TEMPO_STEPS[tempoIdx];
-  let useVoice = false;
+  let useVoice = false, duckOn = !!window.Studio.store.get("boxingDuck", false);
   const TOK = { J: "jab", H: "hook", U: "upper" };
   function buildRound(r, t0) {
     const R0 = ROUNDS[r], R = { ...R0, beat: R0.beat * TEMPO, lead: R0.lead * Math.max(1, TEMPO) }, out = [];
@@ -450,7 +465,7 @@
       let i;
       do { i = r === 0 && n < 2 ? n : Math.floor(Math.random() * R.combos.length); } while (i === prev && R.combos.length > 1 && !(r === 0 && n < 2));
       prev = i; n++;
-      for (const tok of R.combos[i].split(" ")) {
+      for (const tok of R.combos[i].split(" ").filter((x) => duckOn || x !== "D")) {
         // surprises: a gold card (any punch, big points) and, once a game, Keli's own face
         const egg = tok !== "D" && Math.random() < .07 ? "gold" : tok !== "D" && !keliShown && r > 0 && Math.random() < .05 ? (keliShown = true, "keli") : null;
         out.push(tok === "D" ? { type: "duck", hand: -1, T: t0 + t } : { type: TOK[tok[1]], hand: tok[0] === "L" ? 0 : 1, T: t0 + t, egg });
@@ -471,7 +486,7 @@
   ];
   const END_LINES = ["出了一身汗吧，过来，给你擦擦", "今天的拳都打在我心上了（笑）", "拳头收一收，换我抱一下", "教练给你打满分，再来一局也行"];
 
-  let keliShown = false, fever = 0, roundLead = 2.2, playSec = 0, startedAt = 0, logged = false;
+  let pausedByMe = false, keliShown = false, fever = 0, roundLead = 2.2, playSec = 0, startedAt = 0, logged = false;
   let phase = "idle", paused = false; // idle | wait | count | play | rest | end | practice
   let score = 0, combo = 0, maxCombo = 0, perfects = 0, hits = 0, wrongs = 0, misses = 0, totalCues = 0;
   let round = 0, st = 0, roundEnd = 0, cues = [], restT = 0, countT = 0, lastBeep = 0, hintAt = 0;
@@ -519,7 +534,11 @@
   }
 
   // lanes: left hand on the left, right hand on the right, ducks in the middle
-  function laneX(c) { const m = clamp(W * 0.2, cardSize() * 0.62 + 6, W * 0.3); return c.hand === 0 ? m : c.hand === 1 ? W - m : W / 2; }
+  // lanes sit in front of her (close to the middle) so a straight punch lands straight ahead; wider only when the duck lane needs the middle
+  function laneX(c) {
+    const S = cardSize(), wide = duckOn && round === 2, off = wide ? Math.max(S * 1.15, W * 0.3) : Math.max(S * 0.62, W * 0.17);
+    return c.hand === 0 ? W / 2 - off : c.hand === 1 ? W / 2 + off : W / 2;
+  }
   const hitY = () => clamp(H * 0.62, 220, H - 140);
   const cardSize = () => clamp(Math.min(W * 0.26, H * 0.28), 90, 170);
 
@@ -574,6 +593,8 @@
       addScore((grade + bonus + (exact && cue.type !== "duck" ? 1 : 0) + eggPts) * (fever > 0 ? 2 : 1));
       if (cue.egg === "gold") { sfx.perfect(20); toast(pick(["金拳！手气真好", "叮——金的！", "这一拳值五分"]), 1800); }
       if (cue.egg === "keli") { toast(pick(["哎哟！说好不打脸的（揉脸）", "你下手好重……但我喜欢（笑）", "打我可以，打完要抱一下"]), 2600); shake = 0.25; }
+      if (combo === 5) toast("拳头开始带风了", 1400);
+      if (combo === 20) toast("彩虹拳！", 1400);
       if (combo === 10 || combo === 25) { fever = 6; toast(combo === 10 ? "火力全开！6 秒内分数翻倍" : "停不下来了！再翻倍 6 秒", 2000); }
       if (grade === 3) { perfects++; shake = 0.12; }
       if (cue.type === "duck") sfx.duck(); else grade === 3 ? sfx.perfect(combo) : sfx.good();
@@ -723,22 +744,46 @@
     }
   }
 
+  // effects that follow her hands, getting fancier as the combo grows:
+  // 0–4 soft glow · 5–9 comet tail · 10–19 fire · 20+ rainbow stars · fever: lightning sparks
+  const trails = [[], []], fxBits = [];
+  function fxLevel() { return fever > 0 ? 4 : combo >= 20 ? 3 : combo >= 10 ? 2 : combo >= 5 ? 1 : 0; }
   function drawGlove(p, k, now) {
-    const R = clamp((body ? body.sw : 160) * 0.17, 16, 34), f = flash[k];
-    let ang = -Math.PI / 2; if (p.e) ang = Math.atan2(p.y - p.e.y, p.x - p.e.x);
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-    if (f > 0) {
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 2.4);
-      g.addColorStop(0, `rgba(255,216,107,${f * 2})`); g.addColorStop(1, "rgba(255,216,107,0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 2.4, 0, Math.PI * 2); ctx.fill();
+    const lv = fxLevel(), R = clamp((body ? body.sw : 160) * 0.12, 12, 26), f = flash[k], tr = trails[k];
+    tr.push({ x: p.x, y: p.y, t: now }); while (tr.length && now - tr[0].t > (lv >= 1 ? 380 : 120)) tr.shift();
+    const hue = (now / 8 + k * 180) % 360;
+    // tail
+    if (lv >= 1 && tr.length > 1) {
+      for (let i = 1; i < tr.length; i++) {
+        const a = i / tr.length, q = tr[i], o = tr[i - 1];
+        ctx.strokeStyle = lv === 1 ? `rgba(159,216,255,${a * .8})` : lv === 2 ? `rgba(255,${Math.round(120 + a * 100)},60,${a})` : `hsla(${(hue + i * 12) % 360},90%,65%,${a})`;
+        ctx.lineWidth = R * (lv === 1 ? 1.1 : 1.6) * a; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+      }
     }
-    const g = ctx.createRadialGradient(-R * 0.25, -R * 0.35, 2, 0, 0, R);
-    g.addColorStop(0, "#ffb3c8"); g.addColorStop(1, "#e8406f");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, R, R * 0.88, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff4f7"; roundRect(-R * 1.45, -R * 0.55, R * 0.6, R * 1.1, R * 0.2); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.beginPath(); ctx.ellipse(R * 0.2, -R * 0.42, R * 0.32, R * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    // little bits flying off at higher levels
+    if (lv >= 2 && Math.random() < (lv === 2 ? .5 : .9)) fxBits.push({ x: p.x + rand(-R, R) * .6, y: p.y + rand(-R, R) * .6, vx: rand(-60, 60), vy: rand(-140, -40), t: 0, life: rand(.3, .6), lv, hue });
+    // core
+    const glow = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, R * (2.2 + f * 3));
+    const c0 = lv === 0 ? "255,244,201" : lv === 1 ? "159,216,255" : lv === 2 ? "255,170,80" : lv === 3 ? "255,230,255" : "200,230,255";
+    glow.addColorStop(0, `rgba(${c0},${.9})`); glow.addColorStop(.35, `rgba(${c0},${.45 + f})`); glow.addColorStop(1, `rgba(${c0},0)`);
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(p.x, p.y, R * (2.2 + f * 3), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, R * .45, 0, Math.PI * 2); ctx.fill();
+    if (lv === 4) { // fever: lightning around the fist
+      ctx.strokeStyle = "rgba(200,230,255,.9)"; ctx.lineWidth = 2;
+      for (let b = 0; b < 3; b++) { let a = rand(0, 6.28), x = p.x, y = p.y; ctx.beginPath(); ctx.moveTo(x, y); for (let s2 = 0; s2 < 4; s2++) { x += Math.cos(a) * R * .7 + rand(-6, 6); y += Math.sin(a) * R * .7 + rand(-6, 6); ctx.lineTo(x, y); } ctx.stroke(); }
+    }
   }
+  function drawFxBits(dt) {
+    for (let i = fxBits.length - 1; i >= 0; i--) {
+      const b = fxBits[i]; b.t += dt; if (b.t > b.life) { fxBits.splice(i, 1); continue; }
+      b.x += b.vx * dt; b.y += b.vy * dt; const a = 1 - b.t / b.life;
+      ctx.globalAlpha = a;
+      if (b.lv >= 3) { ctx.fillStyle = `hsl(${(b.hue + b.t * 300) % 360},90%,70%)`; star(b.x, b.y, 5 * a + 2); }
+      else { ctx.fillStyle = `rgba(255,${Math.round(140 + 80 * a)},60,1)`; ctx.beginPath(); ctx.arc(b.x, b.y, 3 * a + 1, 0, 7); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function star(x, y, r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); }
 
   function draw(t, dt) {
     ctx.save();
@@ -771,6 +816,7 @@
     if (["play", "rest"].includes(phase)) { drawLanes(t); drawCues(); }
 
     if (seen) [0, 1].forEach((k) => { const w = wrists[k]; if (w && t - w.seen < 400) drawGlove(w, k, t); });
+    drawFxBits(dt);
 
     rings = rings.filter((p) => (p.t += dt) < 0.35);
     for (const p of rings) {
@@ -828,14 +874,27 @@
   }
   requestAnimationFrame(loop);
 
-  document.addEventListener("visibilitychange", () => { paused = document.hidden; last = performance.now(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseGame(); else if (!pausedByMe) paused = false; last = performance.now(); });
   const goHome = () => {
     phase = "idle"; $("hud").hidden = true; $("chip").hidden = true; $("practiceBar").hidden = true; $("combo").hidden = true; $("count").hidden = true;
     $("startMsg").textContent = best > 0 ? "你的最高分：" + best : "";
     showScreen("startScreen");
   };
+  $("duckOn").checked = duckOn; $("duckOn").addEventListener("change", () => { duckOn = $("duckOn").checked; window.Studio.store.set("boxingDuck", duckOn); });
+  function setTempo(idx) {
+    // stretch the cards still to come around "now", so a change takes effect at once
+    const old = TEMPO; tempoIdx = idx; TEMPO = TEMPO_STEPS[idx]; const k = TEMPO / old;
+    if (phase === "play") { for (const c of cues) if (!c.judged && c.T > st) c.T = st + (c.T - st) * k; roundEnd = st + (roundEnd - st) * k; roundLead = roundLead * Math.max(1, k); }
+    for (const [id, nm] of [["tempo", "tempoName"], ["pTempo", "pTempoName"]]) { $(id).value = idx; $(nm).textContent = TEMPO_NAMES[idx]; }
+    window.Studio.store.set("boxingTempo", idx);
+  }
+  $("pTempo").addEventListener("input", () => setTempo(+$("pTempo").value));
+  function pauseGame() { if (!["wait", "count", "play", "rest"].includes(phase) || pausedByMe) return; pausedByMe = true; paused = true; $("pauseScreen").hidden = false; setTempo(tempoIdx); }
+  $("pauseBtn").addEventListener("click", pauseGame);
+  $("resumeBtn").addEventListener("click", () => { pausedByMe = false; paused = false; $("pauseScreen").hidden = true; last = performance.now(); });
+  $("quitBtn").addEventListener("click", () => { pausedByMe = false; paused = false; $("pauseScreen").hidden = true; endGame(); });
   $("tempo").value = tempoIdx; $("tempoName").textContent = TEMPO_NAMES[tempoIdx];
-  $("tempo").addEventListener("input", () => { tempoIdx = +$("tempo").value; TEMPO = TEMPO_STEPS[tempoIdx]; $("tempoName").textContent = TEMPO_NAMES[tempoIdx]; window.Studio.store.set("boxingTempo", tempoIdx); });
+  $("tempo").addEventListener("input", () => setTempo(+$("tempo").value));
   $("startBtn").addEventListener("click", () => { useVoice = false; startCamera(startGame); });
   $("voiceBtn").addEventListener("click", () => { useVoice = true; initAudio(); startGame(); });
   $("practiceBtn").addEventListener("click", () => startCamera(startPractice));
@@ -844,7 +903,7 @@
   $("againBtn").addEventListener("click", () => { initAudio(); startGame(); });
   // inside 今日组合 the camera opens straight away
   if (window.Studio.chain.activeFor("boxing")) $("startMsg").textContent = "今日组合：准备好就点开始";
-  window.__bx = { get phase() { return phase; }, get score() { return score; }, get hits() { return hits; }, get total() { return totalCues; }, cues: () => cues.map((c) => [c.hand, c.type, c.T - st, c.judged, c.egg]) };
+  window.__bx = { setCombo: (v) => setCombo(v), setFever: (v) => (fever = v), get phase() { return phase; }, get score() { return score; }, get hits() { return hits; }, get total() { return totalCues; }, cues: () => cues.map((c) => [c.hand, c.type, c.T - st, c.judged, c.egg]) };
   $("homeBtn").addEventListener("click", goHome);
 </script>
 </body>
