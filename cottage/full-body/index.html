@@ -39,8 +39,9 @@
   .story b { color:#9a6a12; font-size:13px; display:block; }
   svg.tea { width:100%; height:120px; }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-page">
 <div class="wrap" id="setup">
   <h1>全身 · 基础课</h1>
   <p class="note" style="font-size:15px">蹲、髋铰链、单腿、推、拉、核心，两个动作一组轮流做：一边练，另一边在休息。</p>
@@ -50,7 +51,7 @@
   <div class="q">强度？</div><div class="chips" id="intChips"><button data-v="light">轻一点</button><button data-v="normal">平常</button><button data-v="good">状态好</button></div>
   <div class="box"><h3>今天的动作</h3><ul class="plan" id="planList"></ul><p class="note" id="planNote"></p></div>
   <button class="btn" id="goBtn">开始搭茶亭</button>
-  <a class="btn ghost" href="../">回训练小屋</a>
+  <a class="btn ghost" href="../">回训练室</a>
 </div>
 
 <div class="wrap" id="play" hidden>
@@ -253,7 +254,7 @@ function finish() {
     <div class="story"><b>莫斯</b>${ms.length ? (allDone ? "灯一亮，整个码头都看得见。第一杯茶给你。" : "剩下的我和邻居们慢慢弄，你已经帮了大忙。") : "茶亭不急，改天再来。"}</div>
     <div class="box"><h3>今日身体收获</h3>${lines.length ? lines.join("<br>") : "这次没有记下完成的动作，没关系。"}<br><span class="note">本次总用时约 ${mins} 分钟（含热身和休息）。只记你确认过的。</span></div>
     <div class="box"><h3>下次会怎样</h3><div id="adv">${adv.filter((a) => typeof a === "string").join("<br>") || "保持现在的量。"}</div></div>
-    <a class="btn" href="../">回训练小屋</a>`;
+    <a class="btn" href="../">回训练室</a>`;
   $("tea").id = "teaOld"; $("tea2").id = "tea"; drawTea(true);
   adv.filter((a) => typeof a === "object").forEach((a) => {
     const d = document.createElement("div"); d.className = "box";

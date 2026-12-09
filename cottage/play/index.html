@@ -31,8 +31,9 @@
   .stepper button { width:52px; height:52px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--cream); font-size:26px; }
   .stepper b { font-size:44px; color:var(--gold); min-width:70px; }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-play">
 <canvas id="g"></canvas>
 <video id="vid" playsinline muted hidden></video>
 <div class="hud"><span class="tag" id="tag">吊木板</span><span><button class="icon" id="muteBtn">🔊</button><button class="icon" id="pauseBtn">⏸</button></span></div>
@@ -47,7 +48,7 @@
   <p style="font-size:15px"><label><input type="checkbox" id="windOn"> 第二组加「刮风」挑战（半蹲撑 3 秒，站起来就结束）</label></p>
   <button class="btn" id="camBtn">打开摄像头开始</button>
   <button class="btn ghost" id="voiceBtn">不开摄像头，跟着声音玩</button>
-  <a class="btn ghost" href="../">回训练小屋</a>
+  <a class="btn ghost" href="../">回训练室</a>
 </div>
 <div class="screen" id="load" hidden><h2 id="loadText">正在叫醒摄像头…</h2></div>
 <div class="screen" id="pauseScreen" hidden><h2>暂停中</h2><p class="note">时间不会走。</p><button class="btn" id="resumeBtn">继续</button><button class="btn ghost" id="endBtn">今天就到这里</button></div>
@@ -202,7 +203,7 @@ function finish() {
     <div class="story"><b>莫斯</b>${gold ? `${gold} 块金木板，我拿去做了 ${gold} 个灯笼。` : "下次慢慢蹲，说不定能吊到金木板。"}${crooked ? ` 有 ${crooked} 块歪的，我觉得挺有个性。` : " 一块歪的都没有，稳！"}</div>
     <div class="box"><b>今日身体收获</b><br>深蹲：${results.map((r) => (r.status === "counted" ? r.value + " 个" : "做了没数")).join(" + ") || "没有记下"} · 练到大腿前侧、臀部<br><span class="note">约 ${mins} 分钟。只记你确认过的。</span></div>
     <p class="note">这是试玩小样。好不好玩、哪里别扭，跟克里说。</p>
-    <div id="chainBox"></div><a class="btn ghost" href="../">回训练小屋</a>`;
+    <div id="chainBox"></div><a class="btn ghost" href="../">回训练室</a>`;
   S.chain.renderNext($("chainBox"), "squat");
   drawHouse($("endc").getContext("2d"), 300, 190, true);
 }

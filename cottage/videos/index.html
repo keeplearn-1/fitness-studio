@@ -23,8 +23,9 @@
   .box { background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:16px; padding:12px 14px; margin:10px 0; }
   .x { float:right; background:none; border:none; color:var(--cream); opacity:.6; font-size:14px; }
 </style>
+<link rel="stylesheet" href="../theme.css">
 </head>
-<body>
+<body class="warm-page">
 <div class="wrap">
   <div id="list">
     <h1>跟练视频</h1>
@@ -36,7 +37,7 @@
       <input id="newName" placeholder="给它起个名字（比如：某某的拉伸操）">
       <button class="btn ghost" id="addBtn">加进来</button>
     </div>
-    <a class="btn ghost" href="../">回训练小屋</a>
+    <a class="btn ghost" href="../">回训练室</a>
   </div>
   <div id="play" hidden>
     <h1 id="pTitle"></h1>
@@ -52,7 +53,7 @@
     <div class="box" id="doneSum"></div>
     <div id="chainBox2"></div>
     <button class="btn ghost" id="againBtn">再跟一个</button>
-    <a class="btn ghost" href="../">回训练小屋</a>
+    <a class="btn ghost" href="../">回训练室</a>
   </div>
 </div>
 <script src="../studio.js"></script>
