@@ -48,7 +48,7 @@
 <script>
 const S = Studio, $ = (id) => document.getElementById(id);
 const ctx = S.getContext();
-const NAME = { "cottage-boxing": "克里拳馆", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
+const NAME = { "cottage-boxing": "克里拳馆", "cottage-dance": "克里跳操房", "cottage-step": "踏步舞", "cottage-play-squat": "吊木板（深蹲）", "cottage-play-push": "敲钉子（扶墙推）", "cottage-warm": "热身", "cottage-cool": "放松", "cottage-full": "全身基础课" };
 
 if (new URLSearchParams(location.search).has("done")) {
   // summary of everything logged since the chain started
@@ -68,10 +68,10 @@ if (new URLSearchParams(location.search).has("done")) {
   function suggest() {
     const m = ctx.minutes || 10, gentle = ctx.body === "gentle" || ctx.energy === "low";
     let list, why;
-    if (gentle) { list = ["warm", "step", "cool"]; why = "今天想轻一点：热身、轻轻踩几分钟步、放松就很好。不想动也完全可以。"; }
-    else if (m <= 5) { list = restDay ? ["boxing", "step"] : ["boxing", "squat"]; why = "时间不多，两块短的。"; }
-    else if (m < 20) { list = restDay ? ["warm", "boxing", "step", "cool"] : ["warm", "boxing", "squat", "cool"]; why = "热身 → 打拳 → 一块力量 → 放松。"; }
-    else { list = restDay ? ["warm", "boxing", "step", "boxing", "step", "cool"] : ["warm", "boxing", "squat", "step", ...(has("wall") ? ["push"] : ["squat"]), "boxing", "cool"]; why = "有氧和力量交替着来，一块练心肺、一块练肌肉。"; }
+    if (gentle) { list = ["warm", "dance", "cool"]; why = "今天想轻一点：热身、跟着跳操房轻轻动几分钟、放松就很好。不想动也完全可以。"; }
+    else if (m <= 5) { list = restDay ? ["boxing", "dance"] : ["boxing", "squat"]; why = "时间不多，两块短的。"; }
+    else if (m < 20) { list = restDay ? ["warm", "boxing", "dance", "cool"] : ["warm", "boxing", "squat", "cool"]; why = "热身 → 打拳 → 一块力量 → 放松。"; }
+    else { list = restDay ? ["warm", "boxing", "dance", "boxing", "dance", "cool"] : ["warm", "boxing", "squat", "dance", ...(has("wall") ? ["push"] : ["squat"]), "boxing", "cool"]; why = "有氧和力量交替着来，一块练心肺、一块练肌肉。"; }
     if (restDay && !gentle) why += "（最近练过力量，今天让肌肉歇一歇，换成有氧。）";
     return { list, why };
   }
