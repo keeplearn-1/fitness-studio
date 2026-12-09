@@ -44,6 +44,7 @@
   <div class="box"><b>怎么玩</b><br>· 蹲下去，钩子碰到木板就会挂上<br>· 站起来，把木板吊上去，它会自己钉到墙上<br>· <b>慢慢蹲下</b>（数 2 下）：普通木板会变成金木板，金木板能做灯笼<br>· 起得太猛木板会晃，钉上去就是歪的（歪了也算，就是丑一点）<br>· 中途会刮风，到时候蹲在一半撑住</div>
   <div class="box"><b>怎么放手机</b><br>立在桌上或靠墙放，退后两三步，让镜头拍到你的头和肩膀。屁股往后坐、膝盖朝脚尖，舒服的深度就行，不用很深。</div>
   <p class="note" id="planNote"></p>
+  <p style="font-size:15px"><label><input type="checkbox" id="windOn"> 第二组加「刮风」挑战（半蹲撑 3 秒，站起来就结束）</label></p>
   <button class="btn" id="camBtn">打开摄像头开始</button>
   <button class="btn ghost" id="voiceBtn">不开摄像头，跟着声音玩</button>
   <a class="btn ghost" href="../">回训练小屋</a>
@@ -110,7 +111,7 @@ function drop() {
 // ---------- game state ----------
 // hook: 0 = top, 1 = bottom. A rep = go down past GRAB (hook reaches the plank) then back up past TOP (plank goes on the wall).
 const GRAB = .15, TOP = .07;
-let dBuf = [], lastPlaceAt = -1e9, ph = "intro", set = 0, reps = 0, hook = 0, prevHook = 0, down = false, downStart = 0, descent = 0, carrying = null, swing = 0, swingV = 0;
+let windOn = !!Studio.store.get("windOn", false), dBuf = [], lastPlaceAt = -1e9, ph = "intro", set = 0, reps = 0, hook = 0, prevHook = 0, down = false, downStart = 0, descent = 0, carrying = null, swing = 0, swingV = 0;
 let planks = [], flying = [], gold = 0, crooked = 0, steady = 0, paused = false, running = false, t = 0, lostT = 0, startedAt = 0, windDone = false, wind = null, choice = null, results = [], beat = null, calT = 0;
 const msg = (m, h = "") => { $("msg").textContent = m; $("hint").textContent = h; };
 function acts(list) { $("acts").innerHTML = ""; list.forEach(([l, f, ghost]) => { const b = document.createElement("button"); b.className = "btn" + (ghost ? " ghost" : ""); b.textContent = l; b.onclick = f; $("acts").appendChild(b); }); }
@@ -139,7 +140,7 @@ function onPlace() {
   $("tag").textContent = `第 ${set + 1} 组 · ${reps} / ${REPS}`;
   S.say(crook ? `${reps}，歪了一点` : String(reps), true);
   msg(crook ? "起得有点猛，木板晃歪了。下一块慢一点站起来。" : planks[planks.length - 1].gold ? "金木板！记下了，能做灯笼。" : reps === 1 ? "钉上了！下一块。" : "");
-  if (set === 1 && reps === Math.ceil(REPS / 2) && !windDone) startWind();
+  if (set === 1 && reps === Math.ceil(REPS / 2) && !windDone && windOn) startWind();
   else if (reps >= REPS) setTimeout(() => endSet(), 700);
 }
 function startWind() {
@@ -151,6 +152,8 @@ function windTick(dt) {
   const holding = hook > .35;
   if (holding) wind.hold += dt;
   if (wind.hold >= 3) { wind = null; S.say("风停了，墙没事！", false); msg("风停了，墙没事！你撑住了。", "继续吊木板。"); steady += 2; return; }
+  // she stood up after starting to hold: the challenge just ends, no penalty
+  if (!holding && wind.hold > .3) { wind = null; msg("站起来了，挑战结束。墙没事。", "继续吊木板。"); return; }
   if (wind.t > 9) { wind = null; msg("风过去了，墙晃了晃，还好。", "继续吊木板。"); return; }
   const left = Math.ceil(3 - wind.hold); if (holding && left !== wind.k) { wind.k = left; S.say(String(left), true); }
 }
@@ -303,6 +306,7 @@ async function begin(cam) {
   if (cam) { const ok = testMode || (await openCamera()); if (!ok) { alert("摄像头没打开，先跟着声音玩吧。"); cam = false; } }
   useCam = cam; $("intro").hidden = true; running = true; startedAt = Date.now(); startSet();
 }
+$("windOn").checked = windOn; $("windOn").onchange = () => { windOn = $("windOn").checked; Studio.store.set("windOn", windOn); };
 $("camBtn").onclick = () => begin(true); $("voiceBtn").onclick = () => begin(false);
 $("muteBtn").onclick = () => { S.setMuted(!S.isMuted()); $("muteBtn").textContent = S.isMuted() ? "🔇" : "🔊"; };
 function pause() { if (!running || paused || ph === "end") return; paused = true; S.stopVoice(); $("pauseScreen").hidden = false; }

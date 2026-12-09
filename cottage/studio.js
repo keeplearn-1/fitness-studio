@@ -86,8 +86,8 @@
   // pick the version closest to her level that she can do today; prefer easier when the exact one isn't possible
   S.pickVersion = (p, ctx, wantLvl) => {
     const lad = S.PATTERNS[p].ladder; wantLvl = Math.max(0, Math.min(lad.length - 1, wantLvl));
-    for (let d = 0; d < lad.length; d++) { const down = wantLvl - d; if (down >= 0 && S.canDo(lad[down], ctx)) return { v: lad[down], idx: down };
-      const up = wantLvl + d; if (d > 0 && d <= 1 && up < lad.length && S.canDo(lad[up], ctx)) return { v: lad[up], idx: up }; }
+    // only ever go easier (or skip): missing gear must never push her up to a harder version
+    for (let down = wantLvl; down >= 0; down--) if (S.canDo(lad[down], ctx)) return { v: lad[down], idx: down };
     return null;
   };
 
@@ -113,7 +113,7 @@
 
 // Small version tag in the corner of every cottage page, so it's easy to tell whether the newest version loaded
 (function () {
-  const VERSION = "v12.9j";
+  const VERSION = "v12.9k";
   const tag = () => { if (document.getElementById("studioVersion")) return; const d = document.createElement("div"); d.id = "studioVersion"; d.textContent = VERSION;
     d.style.cssText = "position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);font-size:11px;opacity:.45;z-index:9;pointer-events:none;color:#fff8ec;font-family:system-ui,sans-serif"; document.body.appendChild(d); };
   if (document.body) tag(); else document.addEventListener("DOMContentLoaded", tag);
@@ -165,5 +165,30 @@
       }
       el.appendChild(box); return true;
     },
+  };
+})();
+
+// ---------- honest cardio: the game's clock is only an upper bound; she says how much she actually moved ----------
+(function () {
+  const S = window.Studio; if (!S) return;
+  S.confirmCardio = (el, maxMin, done) => {
+    maxMin = Math.max(0, Math.round(maxMin * 10) / 10);
+    const box = document.createElement("div");
+    box.style.cssText = "text-align:left;background:rgba(255,255,255,.07);border:1px solid rgba(255,230,170,.4);border-radius:14px;padding:10px 14px;margin:10px auto;font-size:15px;line-height:1.6;max-width:420px;width:100%;color:#fff8ec";
+    box.innerHTML = `<b>刚才实际跟着动了多少？</b><br><span style="font-size:13px;opacity:.8">游戏计了约 ${maxMin} 分钟，这是最多能记的。只记你确认的。</span>`;
+    const btn = (t, ghost) => { const b = document.createElement("button"); b.textContent = t; b.style.cssText = `display:block;width:100%;margin-top:8px;border-radius:999px;padding:11px;font-size:16px;font-family:inherit;${ghost ? "background:transparent;color:#fff8ec;border:1px solid rgba(255,230,170,.4)" : "background:linear-gradient(#ffe39a,#f2b64e);color:#4a2c00;border:none;font-weight:700"}`; box.appendChild(b); return b; };
+    const finish = (m) => { box.innerHTML = m > 0 ? `<b>记下了：有氧约 ${m} 分钟</b>` : "<b>好，这次不算有氧。</b>"; done(m); };
+    btn(`全程都跟着动了（约 ${maxMin} 分钟）`).onclick = () => finish(maxMin);
+    btn("跟了一部分", true).onclick = () => {
+      let v = Math.max(.5, Math.round(maxMin / 2 * 2) / 2);
+      box.innerHTML = '<b>大概跟了几分钟？</b><div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0"><button data-k="-">−</button><b data-v style="font-size:30px;color:#ffd97a;min-width:70px;text-align:center"></b><button data-k="+">＋</button></div>';
+      box.querySelectorAll("[data-k]").forEach((b) => { b.style.cssText = "width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,230,170,.4);background:rgba(255,255,255,.08);color:#fff8ec;font-size:22px"; });
+      const show = () => (box.querySelector("[data-v]").textContent = v + " 分");
+      box.querySelector('[data-k="-"]').onclick = () => { v = Math.max(.5, v - .5); show(); };
+      box.querySelector('[data-k="+"]').onclick = () => { v = Math.min(maxMin, v + .5); show(); };
+      show(); btn("就这么多").onclick = () => finish(v);
+    };
+    btn("没怎么跟（不算有氧）", true).onclick = () => finish(0);
+    el.appendChild(box);
   };
 })();

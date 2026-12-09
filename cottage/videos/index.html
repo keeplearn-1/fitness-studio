@@ -101,14 +101,18 @@ function open(v) {
 }
 function finish() {
   if (!cur) return; tick(); playingSince = 0; const v = cur; cur = null; try { player && player.stopVideo(); } catch {}
-  const mins = Math.round(playSec / 6) / 10;
+  const mins = Math.round(playSec / 6) / 10, id = "vd" + startedAt.toString(36), t0 = startedAt;
+  $("play").hidden = true; $("done").hidden = false; $("chainBox2").innerHTML = "";
+  const next = () => S.chain.renderNext($("chainBox2"), "videos");
   if (playSec >= 30) {
-    S.appendLog({ id: "vd" + startedAt.toString(36), at: new Date().toISOString(), activity: "cottage-video", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), cardio: { activeMinutes: mins, video: v.id, name: v.name }, moves: [] });
-    const p = played(); p[v.id] = (p[v.id] || 0) + 1; S.store.set("videoPlays", p);
-  }
-  $("play").hidden = true; $("done").hidden = false;
-  $("doneSum").innerHTML = playSec >= 30 ? `<b>${v.name}</b><br>跟了约 ${mins} 分钟，记下来了。` : "这次不到半分钟，就不记了。";
-  $("chainBox2").innerHTML = ""; S.chain.renderNext($("chainBox2"), "videos");
+    // the play time is only an upper bound: she says how much she actually followed
+    $("doneSum").innerHTML = `<b>${v.name}</b><br>视频播了约 ${mins} 分钟。`;
+    S.confirmCardio($("chainBox2"), mins, (m) => {
+      if (m > 0) { S.appendLog({ id, at: new Date().toISOString(), activity: "cottage-video", source: "confirmed", minutes: Math.max(1, Math.round((Date.now() - t0) / 60000)), cardio: { activeMinutes: m, playedMinutes: mins, video: v.id, name: v.name }, moves: [] });
+        const p = played(); p[v.id] = (p[v.id] || 0) + 1; S.store.set("videoPlays", p); }
+      next();
+    });
+  } else { $("doneSum").innerHTML = "这次不到半分钟，就不记了。"; next(); }
 }
 $("doneBtn").onclick = finish;
 $("backBtn").onclick = () => { tick(); playingSince = 0; cur = null; try { player && player.stopVideo(); } catch {} $("play").hidden = true; $("list").hidden = false; render(); };
