@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>样品 · 活动中心筛选</title>
+<style>
+  * { box-sizing:border-box; } html,body { margin:0; }
+  body { background:#fff6e3; color:#60371f; font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  [hidden] { display:none !important; }
+  .top { padding:12px 14px 8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .top h1 { font-size:20px; margin:0 auto 0 0; }
+  .sw { display:flex; border:1.5px solid #a9743d; border-radius:999px; overflow:hidden; }
+  .sw button { border:0; background:#fff8e5; color:#60371f; padding:6px 12px; font:inherit; font-size:13px; }
+  .sw button.on { background:#ffd65a; font-weight:700; }
+  .today { margin:0 14px 8px; background:#fffbed; border:1.5px solid #e2c08f; border-radius:12px; padding:8px 12px; font-size:13px; display:flex; align-items:center; gap:8px; }
+  .today b { margin-left:auto; color:#a9743d; font-size:13px; }
+  .chip { border:1.5px solid #e2c08f; background:#fffbed; color:#60371f; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; white-space:nowrap; cursor:pointer; }
+  .chip.on { background:#ffd65a; border-color:#c78a1d; font-weight:700; }
+  .grp { margin:0 0 12px; } .grp h3 { font-size:12px; color:#9a6a3c; margin:0 0 6px; font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .cards { display:grid; gap:10px; }
+  .card { background:#fffbed; border:1.5px solid #e2c08f; border-radius:14px; padding:10px 12px; display:flex; gap:10px; align-items:center; }
+  .art { width:48px; height:48px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; font-weight:700; }
+  .card .n { font-size:15px; font-weight:700; } .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .t { font-size:11px; background:#f6e5c4; border-radius:999px; padding:2px 7px; color:#7a5233; }
+  .count { font-size:12px; color:#9a6a3c; margin:2px 0 8px; display:flex; align-items:center; gap:8px; }
+  .count button { margin-left:auto; border:0; background:none; color:#a9743d; font:inherit; font-size:12px; text-decoration:underline; }
+  /* layout A: top bar + sheet */
+  .A .bar { position:sticky; top:0; z-index:3; background:#fff6e3; padding:6px 14px 8px; border-bottom:1.5px solid #ecd3a8; }
+  .A .row { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; } .A .row::-webkit-scrollbar { display:none; }
+  .A .main { padding:10px 14px 40px; }
+  .A .side { display:none; }
+  .sheetbg { position:fixed; inset:0; background:rgba(60,35,15,.35); z-index:5; display:flex; align-items:flex-end; }
+  .sheet { background:#fff6e3; width:100%; max-height:78vh; overflow:auto; border-radius:18px 18px 0 0; padding:14px 16px 20px; border-top:2px solid #a9743d; }
+  .sheet .hd { display:flex; align-items:center; margin-bottom:10px; } .sheet .hd b { font-size:17px; } .sheet .hd button { margin-left:auto; }
+  .gold { background:#ffd65a; border:1.5px solid #c78a1d; border-radius:999px; padding:10px 16px; font:inherit; font-weight:700; color:#60371f; width:100%; margin-top:6px; }
+  /* layout B: sidebar */
+  .B .wrap { display:flex; gap:14px; padding:0 14px 40px; align-items:flex-start; }
+  .B .bar { display:none; }
+  .B .side { width:220px; flex:none; position:sticky; top:8px; max-height:calc(100vh - 16px); overflow:auto; background:#fffbed; border:1.5px solid #e2c08f; border-radius:14px; padding:12px; }
+  .B .main { flex:1; min-width:0; }
+  .B .cards { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+  .note { font-size:12px; color:#9a6a3c; padding:0 14px 8px; }
+</style>
+</head>
+<body>
+<div class="top"><h1>活动中心</h1><div class="sw" id="sw"><button data-v="A">上下</button><button data-v="B">左右</button></div></div>
+<div class="note">样品：数据是假的，只看排版。点上面的「上下 / 左右」切换。</div>
+<div class="today">今天：在家 · 小空间 · 不能趴 · 10 分钟 · 精力还行<b>改</b></div>
+<div id="L">
+  <div class="bar">
+    <div class="row" id="quick"></div>
+  </div>
+  <div class="wrap">
+    <aside class="side" id="side"></aside>
+    <div class="main">
+      <div class="count"><span id="cnt"></span><button id="clr">清空筛选</button></div>
+      <div class="cards" id="cards"></div>
+    </div>
+  </div>
+</div>
+<div class="sheetbg" id="bg" hidden><div class="sheet"><div class="hd"><b>更多筛选</b><button class="chip" id="x">收起</button></div><div id="sheetBody"></div><button class="gold" id="ok"></button></div></div>
+<script>
+const G = [
+  ["slot", "哪一段", ["热身", "主练", "放松"], 1],
+  ["type", "怎么练", ["游戏", "跟练视频", "课程"], 1],
+  ["part", "练哪里", ["有氧", "下肢", "上肢", "核心", "平衡", "全身", "肩颈拉伸"]],
+  ["len", "多长时间", ["3 分钟内", "3–10 分钟", "10 分钟以上"]],
+  ["lvl", "强度", ["轻松", "中等", "会喘"]],
+  ["prep", "准备程度", ["拿起就做", "要换运动衣", "要器材", "要大空间", "要趴地上"]],
+  ["jump", "跳不跳", ["不跳、安静", "有跳跃"]],
+  ["who", "博主", ["刘畊宏", "博主 B", "博主 C", "克里自制"]],
+  ["x", "其他", ["只看今天能做的"]],
+];
+const COL = { 游戏: "#e3a14a", 跟练视频: "#d9534f", 课程: "#6a9fd4" };
+const rnd = (a, i) => a[i % a.length];
+const NAMES = ["克里拳馆", "跳操房 · 暖身操", "跳操房 · 燃脂拳击操", "金牌制造局", "热身", "放松", "全身基础课", "小岛晨间配送", "办公室急件", "暖身操视频", "肩颈操视频", "踢腿操视频", "毽子操视频", "女神操视频", "站立腹部视频", "坐姿拉伸视频", "睡前瑜伽视频", "10 分钟燃脂视频", "椅子力量视频", "平衡小练习视频"];
+const C = NAMES.map((n, i) => {
+  const type = i < 4 ? "游戏" : i < 9 ? "课程" : "跟练视频";
+  return { n, type, slot: [rnd(["主练", "热身", "放松", "主练"], i)].concat(i % 3 ? [] : ["热身"]), part: [rnd(G[2][2], i), rnd(G[2][2], i + 3)], len: rnd(G[3][2], i), lvl: rnd(G[4][2], i), prep: rnd(["拿起就做", "拿起就做", "要换运动衣", "要器材", "要大空间", "要趴地上"], i), jump: i % 4 === 2 ? "有跳跃" : "不跳、安静", who: type === "跟练视频" ? rnd(["刘畊宏", "博主 B", "博主 C"], i) : "克里自制" };
+});
+const S = {}; G.forEach(([k]) => (S[k] = new Set()));
+let mode = localStorage.getItem("protoLayout") || (innerWidth >= 760 ? "B" : "A");
+const chip = (k, v) => { const b = document.createElement("button"); b.className = "chip" + (S[k].has(v) ? " on" : ""); b.textContent = v; b.onclick = () => { S[k].has(v) ? S[k].delete(v) : S[k].add(v); render(); }; return b; };
+const grp = (k, label, opts) => { const d = document.createElement("div"); d.className = "grp"; d.innerHTML = `<h3>${label}</h3>`; const c = document.createElement("div"); c.className = "chips"; opts.forEach((v) => c.appendChild(chip(k, v))); d.appendChild(c); return d; };
+const nMore = () => G.filter((g) => !g[3]).reduce((a, [k]) => a + S[k].size, 0);
+const ok = (c) => G.every(([k]) => { if (!S[k].size) return true; if (k === "x") return c.prep === "拿起就做" || c.prep === "要换运动衣"; const v = c[k]; return Array.isArray(v) ? v.some((x) => S[k].has(x)) : S[k].has(v); });
+function render() {
+  document.body.className = mode; localStorage.setItem("protoLayout", mode);
+  document.querySelectorAll("#sw button").forEach((b) => b.classList.toggle("on", b.dataset.v === mode));
+  const q = document.getElementById("quick"); q.innerHTML = "";
+  G.filter((g) => g[3]).forEach(([k, , opts]) => opts.forEach((v) => q.appendChild(chip(k, v))));
+  const m = document.createElement("button"); m.className = "chip" + (nMore() ? " on" : ""); m.textContent = "更多筛选" + (nMore() ? `（${nMore()}）` : ""); m.onclick = () => { document.getElementById("bg").hidden = false; render(); }; q.appendChild(m);
+  const sb = document.getElementById("sheetBody"); sb.innerHTML = ""; G.filter((g) => !g[3]).forEach(([k, l, o]) => sb.appendChild(grp(k, l, o)));
+  const sd = document.getElementById("side"); sd.innerHTML = ""; G.forEach(([k, l, o]) => sd.appendChild(grp(k, l, o)));
+  const L = C.filter(ok);
+  document.getElementById("ok").textContent = `看这 ${L.length} 个`;
+  document.getElementById("cnt").textContent = `找到 ${L.length} 个`;
+  document.getElementById("cards").innerHTML = L.map((c) => `<div class="card"><div class="art" style="background:${COL[c.type]}">${c.n[0]}</div><div><div class="n">${c.n}</div><div class="tags"><span class="t">${c.type}</span><span class="t">${c.slot.join(" / ")}</span><span class="t">${c.len}</span><span class="t">${c.lvl}</span><span class="t">${c.prep}</span></div></div></div>`).join("") || `<p style="font-size:14px">没有符合的，少选一个试试</p>`;
+}
+document.querySelectorAll("#sw button").forEach((b) => (b.onclick = () => { mode = b.dataset.v; document.getElementById("bg").hidden = true; render(); }));
+document.getElementById("x").onclick = document.getElementById("ok").onclick = () => { document.getElementById("bg").hidden = true; };
+document.getElementById("bg").onclick = (e) => { if (e.target.id === "bg") e.target.hidden = true; };
+document.getElementById("clr").onclick = () => { G.forEach(([k]) => S[k].clear()); render(); };
+render();
+</script>
+</body>
+</html>
